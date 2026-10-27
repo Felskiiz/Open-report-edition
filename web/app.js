@@ -3,25 +3,117 @@
 // ---------- constantes e funções puras (testáveis em node) ----------
 const PX_PER_MM = 3.77953;
 const GRID = 4;
-const BAND_ORDER = ['ReportTitle', 'PageHeader', 'Header', 'MasterData', 'Footer', 'ReportSummary', 'PageFooter'];
-const SINGLE_BANDS = ['ReportTitle', 'PageHeader', 'PageFooter', 'ReportSummary'];
+const BAND_ORDER = ['ReportTitle', 'PageHeader', 'ColumnHeader', 'Header', 'GroupHeader', 'MasterData', 'DetailHeader', 'DetailData', 'DetailFooter', 'GroupFooter', 'Footer', 'ReportSummary', 'ColumnFooter', 'PageFooter', 'Overlay', 'Child'];
+const SINGLE_BANDS = ['ReportTitle', 'PageHeader', 'PageFooter', 'ReportSummary', 'ColumnHeader', 'ColumnFooter', 'Overlay'];
+const DATA_BANDS = ['MasterData', 'DetailData'];
 const BAND_LABEL = {
   ReportTitle: 'Título do relatório',
   PageHeader: 'Cabeçalho de página',
+  ColumnHeader: 'Cabeçalho de coluna',
   Header: 'Cabeçalho',
+  GroupHeader: 'Cabeçalho de grupo',
   MasterData: 'Dados mestre',
+  DetailHeader: 'Cabeçalho de detalhe',
+  DetailData: 'Dados de detalhe',
+  DetailFooter: 'Rodapé de detalhe',
+  GroupFooter: 'Rodapé de grupo',
   Footer: 'Rodapé',
   ReportSummary: 'Resumo do relatório',
+  ColumnFooter: 'Rodapé de coluna',
   PageFooter: 'Rodapé de página',
+  Overlay: 'Sobreposição',
+  Child: 'Banda filha',
 };
-const OBJ_KINDS = ['Memo', 'Line', 'Shape'];
-const OBJ_LABEL = { Memo: 'Texto', Line: 'Linha', Shape: 'Retângulo' };
+const OBJ_KINDS = ['Memo', 'Line', 'Shape', 'Picture', 'CheckBox', 'Barcode'];
+const OBJ_LABEL = { Memo: 'Texto', Line: 'Linha', Shape: 'Forma', Picture: 'Imagem', CheckBox: 'Caixa de seleção', Barcode: 'Código de barras' };
+const OBJ_SIZE = { Memo: [120, 18.89765], Line: [120, 0], Shape: [120, 40], Picture: [100, 100], CheckBox: [16, 16], Barcode: [160, 60] };
 const CONNECTIONS = [['Ado', 'ADO'], ['Ibx', 'IBX'], ['Dbx', 'DBX'], ['Fib', 'FIB']];
 const ALIGNS = [['Left', 'Esquerda'], ['Center', 'Centro'], ['Right', 'Direita']];
+const VALIGNS = [['Top', 'Topo'], ['Center', 'Meio'], ['Bottom', 'Base']];
+const BORDER_STYLES = [['Solid', 'Sólida'], ['Dash', 'Tracejada'], ['Dot', 'Pontilhada'], ['DashDot', 'Traço-ponto'], ['DashDotDot', 'Traço-ponto-ponto'], ['Double', 'Dupla']];
+const BORDER_SIDES = [['left', 'Esq.'], ['right', 'Dir.'], ['top', 'Topo'], ['bottom', 'Base']];
+const SHAPES = [['Rectangle', 'Retângulo'], ['RoundRectangle', 'Retângulo arredondado'], ['Ellipse', 'Elipse'], ['Triangle', 'Triângulo'], ['Diamond', 'Losango'], ['Diagonal1', 'Diagonal \\'], ['Diagonal2', 'Diagonal /']];
+const CHECK_STYLES = [['Check', 'Visto'], ['Cross', 'Cruz'], ['LineCross', 'Cruz em linha'], ['Plus', 'Mais']];
+const FORMAT_KINDS = ['Numeric', 'DateTime', 'Boolean', 'Text'];
+const BAR_TYPES = ['bcCode_2_5_interleaved', 'bcCode_2_5_industrial', 'bcCode_2_5_matrix', 'bcCode39', 'bcCode39Extended', 'bcCode128A', 'bcCode128B', 'bcCode128C', 'bcCode93', 'bcCode93Extended', 'bcCodeMSI', 'bcCodePostNet', 'bcCodeCodabar', 'bcCodeEAN8', 'bcCodeEAN13', 'bcCodeUPC_A', 'bcCodeUPC_E0', 'bcCodeUPC_E1'];
+// presets de formato: [grupo, rótulo, kind, formatStr em Delphi/FR3]. Origem: FastReport.Base/Format/{Number,Currency,Percent,Date,Time,Boolean}Format.cs (MIT).
+const FORMAT_PRESETS = [
+  ['Numérico', 'Numérico, 2 casas (%2.2n)', 'Numeric', '%2.2n'],
+  ['Numérico', 'Numérico, inteiro (%2.0n)', 'Numeric', '%2.0n'],
+  ['Numérico', 'Numérico, geral (%g)', 'Numeric', '%g'],
+  ['Moeda', 'Moeda (%2.2m)', 'Numeric', '%2.2m'],
+  ['Percentual', 'Percentual (%2.2f%%)', 'Numeric', '%2.2f%%'],
+  ['Data', 'dd/mm/yyyy', 'DateTime', 'dd/mm/yyyy'],
+  ['Data', 'dd/mm/yy', 'DateTime', 'dd/mm/yy'],
+  ['Data', 'mmmm yyyy', 'DateTime', 'mmmm yyyy'],
+  ['Data', 'dd "de" mmmm "de" yyyy', 'DateTime', 'dd "de" mmmm "de" yyyy'],
+  ['Hora', 'hh:nn', 'DateTime', 'hh:nn'],
+  ['Hora', 'hh:nn:ss', 'DateTime', 'hh:nn:ss'],
+  ['Booleano', 'Não / Sim', 'Boolean', 'Não,Sim'],
+];
+// funções FR3 oferecidas no editor de expressão: [grupo, [nome, assinatura, descrição]]
+const FR3_FUNCS = [
+  ['Agregados', [
+    ['SUM', 'SUM(expr)', 'Soma da expressão nas linhas da banda de dados.'],
+    ['AVG', 'AVG(expr)', 'Média da expressão.'],
+    ['MIN', 'MIN(expr)', 'Menor valor da expressão.'],
+    ['MAX', 'MAX(expr)', 'Maior valor da expressão.'],
+    ['COUNT', 'COUNT(banda)', 'Quantidade de linhas da banda de dados.'],
+  ]],
+  ['Texto', [
+    ['Length', 'Length(s)', 'Número de caracteres do texto.'],
+    ['Copy', 'Copy(s, início, tamanho)', 'Trecho do texto a partir de uma posição (começa em 1).'],
+    ['Pos', 'Pos(parte, s)', 'Posição da primeira ocorrência de parte em s (0 se não achar).'],
+    ['Trim', 'Trim(s)', 'Remove espaços do início e do fim.'],
+    ['UpperCase', 'UpperCase(s)', 'Converte para maiúsculas.'],
+    ['LowerCase', 'LowerCase(s)', 'Converte para minúsculas.'],
+    ['NameCase', 'NameCase(s)', 'Primeira letra de cada palavra em maiúscula.'],
+    ['IntToStr', 'IntToStr(n)', 'Converte inteiro em texto.'],
+    ['FloatToStr', 'FloatToStr(x)', 'Converte número real em texto.'],
+    ['StrToInt', 'StrToInt(s)', 'Converte texto em inteiro.'],
+    ['StrToFloat', 'StrToFloat(s)', 'Converte texto em número real.'],
+    ['FormatFloat', "FormatFloat('0.00', x)", 'Formata número com máscara.'],
+    ['Format', "Format('%2.2f', [x])", 'Formata valores com especificadores Delphi.'],
+    ['FormatDateTime', "FormatDateTime('dd/mm/yyyy', d)", 'Formata data e hora com máscara.'],
+    ['FormatMaskText', "FormatMaskText('00.000-000;0', s)", 'Aplica uma máscara de edição ao texto.'],
+  ]],
+  ['Data e hora', [
+    ['DateToStr', 'DateToStr(d)', 'Data como texto.'],
+    ['TimeToStr', 'TimeToStr(d)', 'Hora como texto.'],
+    ['Date', 'Date', 'Data atual.'],
+    ['Time', 'Time', 'Hora atual.'],
+    ['Now', 'Now', 'Data e hora atuais.'],
+    ['DayOf', 'DayOf(d)', 'Dia do mês.'],
+    ['MonthOf', 'MonthOf(d)', 'Mês (1 a 12).'],
+    ['YearOf', 'YearOf(d)', 'Ano.'],
+    ['DayOfWeek', 'DayOfWeek(d)', 'Dia da semana (1 = domingo).'],
+    ['IncMonth', 'IncMonth(d, n)', 'Soma n meses à data.'],
+    ['IsLeapYear', 'IsLeapYear(ano)', 'Verdadeiro se o ano é bissexto.'],
+    ['DaysInMonth', 'DaysInMonth(ano, mês)', 'Quantidade de dias do mês.'],
+  ]],
+  ['Números', [
+    ['Round', 'Round(x)', 'Arredonda para o inteiro mais próximo.'],
+    ['Trunc', 'Trunc(x)', 'Descarta a parte decimal.'],
+    ['Int', 'Int(x)', 'Parte inteira do número.'],
+    ['Frac', 'Frac(x)', 'Parte fracionária do número.'],
+    ['Abs', 'Abs(x)', 'Valor absoluto.'],
+    ['Sqrt', 'Sqrt(x)', 'Raiz quadrada.'],
+  ]],
+  ['Outros', [
+    ['IIF', "IIF(cond, 'a', 'b')", 'Devolve a se a condição for verdadeira, senão b.'],
+    ['Chr', 'Chr(n)', 'Caractere do código n.'],
+    ['Ord', 'Ord(c)', 'Código do caractere.'],
+    ['ValidInt', 'ValidInt(s)', 'Verdadeiro se o texto é um inteiro válido.'],
+    ['ValidFloat', 'ValidFloat(s)', 'Verdadeiro se o texto é um número válido.'],
+    ['ValidDate', 'ValidDate(s)', 'Verdadeiro se o texto é uma data válida.'],
+  ]],
+];
+const SYSTEM_VARS = ['Page#', 'TotalPages#', 'Line#', 'Date', 'Time'];
 const FONTS = ['Arial', 'Tahoma', 'Verdana', 'Calibri', 'Times New Roman', 'Courier New'];
-const MEMO_H = 18.89765;
+const MEMO_H = OBJ_SIZE.Memo[1];
 const BAND_H = 22.67718;
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 const snap = v => Math.round(v / GRID) * GRID;
 const round5 = v => Math.round(v * 1e5) / 1e5;
@@ -45,8 +137,12 @@ function defaultFont() {
   return { name: 'Arial', size: 10, bold: false, italic: false, color: '#000000' };
 }
 
+function defaultBorder(all) {
+  return { lines: { left: !!all, right: !!all, top: !!all, bottom: !!all }, width: 1, color: '#000000', style: 'Solid' };
+}
+
 function makeObject(r, kind, left, top, text) {
-  const size = { Memo: [120, MEMO_H], Line: [120, 0], Shape: [120, 40] }[kind];
+  const size = OBJ_SIZE[kind];
   return {
     name: uniqueName(r, kind),
     kind,
@@ -54,10 +150,26 @@ function makeObject(r, kind, left, top, text) {
     top,
     width: size[0],
     height: size[1],
-    text: kind === 'Memo' ? (text === undefined ? 'Texto' : text) : '',
+    text: kind === 'Memo' ? (text === undefined ? 'Texto' : text) : (kind === 'Barcode' ? (text === undefined ? '123456789' : text) : ''),
     font: defaultFont(),
     align: 'Left',
-    frame: false,
+    valign: 'Top',
+    wordWrap: true,
+    stretch: false,
+    fill: null,
+    border: defaultBorder(false),
+    format: null,
+    highlight: null,
+    shape: 'Rectangle',
+    dataset: null,
+    field: null,
+    stretched: true,
+    keepAspect: true,
+    center: false,
+    checked: true,
+    checkStyle: 'Check',
+    barType: 'bcCode128B',
+    showText: true,
   };
 }
 
@@ -66,7 +178,11 @@ function makeBand(r, kind) {
     name: uniqueName(r, kind),
     kind,
     height: kind === 'ReportTitle' ? 37.79528 : BAND_H,
-    dataset: kind === 'MasterData' && r.datasets.length ? r.datasets[0].name : null,
+    dataset: DATA_BANDS.includes(kind) && r.datasets.length ? r.datasets[0].name : null,
+    condition: null,
+    child: null,
+    startNewPage: false,
+    stretch: false,
     objects: [],
   };
 }
@@ -90,6 +206,7 @@ function memo(r, left, top, width, text, extra) {
 function newDefaultReport() {
   const r = {
     name: 'Clientes',
+    variables: [],
     datasets: [{ name: 'Clientes', connection: 'Ado', sql: 'select id, nome, cidade from clientes', fields: ['id', 'nome', 'cidade'] }],
     page: { paperWidth: 210, paperHeight: 297, margins: { left: 10, right: 10, top: 10, bottom: 10 }, bands: [] },
   };
@@ -124,44 +241,84 @@ function newDefaultReport() {
 function newBlankReport() {
   return {
     name: 'Relatorio1',
+    variables: [],
     datasets: [],
     page: { paperWidth: 210, paperHeight: 297, margins: { left: 10, right: 10, top: 10, bottom: 10 }, bands: [] },
   };
 }
 
-// valida e devolve o relatório com exatamente os campos do contrato
+// valida e devolve o relatório com exatamente os campos do contrato (v2); `frame:true` antigo vira border com 4 lados
 function normalizeReport(raw) {
   if (!raw || typeof raw !== 'object' || !raw.page || !Array.isArray(raw.page.bands) || !Array.isArray(raw.datasets)) {
     throw new Error('O arquivo não é um relatório válido.');
   }
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const str = (v, d) => (typeof v === 'string' ? v : d);
+  const bool = (v, d) => (typeof v === 'boolean' ? v : d);
+  const optStr = v => (typeof v === 'string' ? v : null);
+  const hex = (v, d) => (HEX_RE.test(v) ? v : d);
   const pick = (v, list, d) => (list.includes(v) ? v : d);
   const p = raw.page;
   const m = p.margins || {};
+  const normBorder = (o, fontColor) => {
+    const bd = o.border && typeof o.border === 'object' ? o.border : null;
+    const ln = (bd && bd.lines) || {};
+    const lines = bd
+      ? { left: !!ln.left, right: !!ln.right, top: !!ln.top, bottom: !!ln.bottom }
+      : { left: !!o.frame, right: !!o.frame, top: !!o.frame, bottom: !!o.frame };
+    return {
+      lines,
+      width: Math.max(0.1, num(bd && bd.width, 1)),
+      color: hex(bd && bd.color, fontColor),
+      style: pick(bd && bd.style, BORDER_STYLES.map(s => s[0]), 'Solid'),
+    };
+  };
   const normObj = o => {
     const f = o.font || {};
+    const kind = pick(o.kind, OBJ_KINDS, 'Memo');
+    const size = OBJ_SIZE[kind];
+    const fontColor = hex(f.color, '#000000');
+    const hl = o.highlight && typeof o.highlight === 'object' ? o.highlight : null;
+    const fm = o.format && typeof o.format === 'object' && FORMAT_KINDS.includes(o.format.kind) ? o.format : null;
     return {
       name: str(o.name, 'Objeto1'),
-      kind: pick(o.kind, OBJ_KINDS, 'Memo'),
+      kind,
       left: num(o.left, 0),
       top: num(o.top, 0),
-      width: num(o.width, 120),
-      height: num(o.height, MEMO_H),
+      width: num(o.width, size[0]),
+      height: num(o.height, size[1]),
       text: str(o.text, ''),
       font: {
         name: str(f.name, 'Arial'),
         size: num(f.size, 10),
         bold: !!f.bold,
         italic: !!f.italic,
-        color: /^#[0-9a-fA-F]{6}$/.test(f.color) ? f.color : '#000000',
+        color: fontColor,
       },
       align: pick(o.align, ALIGNS.map(a => a[0]), 'Left'),
-      frame: !!o.frame,
+      valign: pick(o.valign, VALIGNS.map(a => a[0]), 'Top'),
+      wordWrap: bool(o.wordWrap, true),
+      stretch: !!o.stretch,
+      fill: hex(o.fill, null),
+      // Line e Shape sem border herdam a cor da fonte (cor do traço no formato antigo)
+      border: normBorder(o, kind === 'Line' || kind === 'Shape' ? fontColor : '#000000'),
+      format: kind === 'Memo' && fm ? { kind: fm.kind, formatStr: str(fm.formatStr, '') } : null,
+      highlight: kind === 'Memo' && hl ? { condition: str(hl.condition, ''), fontColor: hex(hl.fontColor, '#ff0000'), fill: hex(hl.fill, null), bold: !!hl.bold } : null,
+      shape: pick(o.shape, SHAPES.map(s => s[0]), 'Rectangle'),
+      dataset: optStr(o.dataset),
+      field: optStr(o.field),
+      stretched: bool(o.stretched, true),
+      keepAspect: bool(o.keepAspect, true),
+      center: !!o.center,
+      checked: bool(o.checked, true),
+      checkStyle: pick(o.checkStyle, CHECK_STYLES.map(s => s[0]), 'Check'),
+      barType: pick(o.barType, BAR_TYPES, 'bcCode128B'),
+      showText: bool(o.showText, true),
     };
   };
   return {
     name: str(raw.name, 'Relatorio1'),
+    variables: (Array.isArray(raw.variables) ? raw.variables : []).map(v => ({ name: str(v && v.name, 'Var1'), value: str(v && v.value, '') })),
     datasets: raw.datasets.map(d => ({
       name: str(d.name, 'Query1'),
       connection: pick(d.connection, CONNECTIONS.map(c => c[0]), 'Ado'),
@@ -178,12 +335,34 @@ function normalizeReport(raw) {
           name: str(b.name, b.kind + '1'),
           kind: b.kind,
           height: num(b.height, BAND_H),
-          dataset: b.kind === 'MasterData' && typeof b.dataset === 'string' ? b.dataset : null,
+          dataset: DATA_BANDS.includes(b.kind) ? optStr(b.dataset) : null,
+          condition: b.kind === 'GroupHeader' ? optStr(b.condition) : null,
+          child: optStr(b.child),
+          startNewPage: !!b.startNewPage,
+          stretch: !!b.stretch,
           objects: (Array.isArray(b.objects) ? b.objects : []).map(normObj),
         };
       }),
     },
   };
+}
+
+// monta o texto a inserir: modo 'text' (memo/código de barras, entre colchetes), 'expr' (condições, campos entre <>) ou 'group' (campo puro)
+function exprField(mode, ds, f) {
+  const ref = ds + '."' + f + '"';
+  return mode === 'text' ? '[' + ref + ']' : mode === 'expr' ? '<' + ref + '>' : ref;
+}
+function exprVar(mode, v) {
+  return mode === 'text' ? '[' + v + ']' : mode === 'expr' ? '<' + v + '>' : v;
+}
+function exprFunc(mode, f) {
+  const call = f[1].includes('(') ? f[0] + '()' : f[0];
+  return mode === 'text' ? '[' + call + ']' : call;
+}
+// posição do cursor depois de inserir uma função: dentro do primeiro parêntese
+function exprCaret(s) {
+  const i = s.indexOf('(');
+  return i >= 0 ? i + 1 : s.length;
 }
 
 function serialize(r, pretty) {
@@ -195,7 +374,7 @@ function safeFileName(name) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { newDefaultReport, newBlankReport, normalizeReport, serialize, makeObject, makeBand, insertBand, uniqueName, snap, contentWidth };
+  module.exports = { newDefaultReport, newBlankReport, normalizeReport, serialize, makeObject, makeBand, insertBand, uniqueName, snap, contentWidth, exprField, exprVar, exprFunc, exprCaret, FR3_FUNCS, FORMAT_PRESETS, BAND_ORDER, SINGLE_BANDS };
 }
 
 // ---------- interface ----------
@@ -272,7 +451,7 @@ if (typeof document !== 'undefined') {
   function select(band, obj) {
     const diff = sel.band !== band || sel.obj !== obj;
     sel = { band, obj };
-    if (diff) { renderCanvas(); renderProps(); }
+    if (diff) { renderLeft(); renderCanvas(); renderProps(); }
   }
 
   function addObject(band, kind, left, top, text) {
@@ -301,9 +480,24 @@ if (typeof document !== 'undefined') {
     renderProps();
   }
 
+  function addChild() {
+    const parent = selBand();
+    if (!parent) { showAviso('Selecione uma banda antes de criar a banda filha.'); return; }
+    hideAviso();
+    const c = makeBand(report, 'Child');
+    insertBand(report, c);
+    parent.child = c.name;
+    sel = { band: c.name, obj: null };
+    changed();
+    renderLeft();
+    renderCanvas();
+    renderProps();
+  }
+
   function removeBand(b) {
     if (b.objects.length && !confirm('Remover a banda ' + b.name + ' e seus ' + b.objects.length + ' objeto(s)?')) return;
     report.page.bands.splice(report.page.bands.indexOf(b), 1);
+    report.page.bands.forEach(x => { if (x.child === b.name) x.child = null; });
     sel = { band: null, obj: null };
     changed();
     renderLeft();
@@ -397,13 +591,54 @@ if (typeof document !== 'undefined') {
   }
 
   // ----- render do desenho -----
+  const DASH = { Solid: '', Dash: '6 3', Dot: '1.5 2.5', DashDot: '6 3 1.5 3', DashDotDot: '6 3 1.5 3 1.5 3' };
+  const CSS_LINE = { Solid: 'solid', Dash: 'dashed', Dot: 'dotted', DashDot: 'dashed', DashDotDot: 'dashed', Double: 'double' };
+  const CHECK_GLYPH = { Check: '✓', Cross: '✗', LineCross: '╳', Plus: '+' };
+  const ICON_IMG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16"/><path d="M3 17l5-5 4 4 3-3 6 6"/><circle cx="9" cy="9" r="1.5"/></svg>';
+
+  // borda por lado em CSS (Memo, Picture, CheckBox, Barcode)
+  function cssBorder(e, bd) {
+    const w = bd.style === 'Double' ? Math.max(3, bd.width * 3) : bd.width;
+    BORDER_SIDES.forEach(s => {
+      e.style['border' + s[0][0].toUpperCase() + s[0].slice(1)] = bd.lines[s[0]] ? w + 'px ' + CSS_LINE[bd.style] + ' ' + bd.color : '0';
+    });
+  }
+
+  // camadas SVG de um traço; tag(attrs) devolve o elemento da forma
+  function svgStroke(tag, bd, fill) {
+    const w = bd.width;
+    let s = fill ? tag('fill="' + fill + '" stroke="none"') : '';
+    if (bd.style === 'Double') s += tag('fill="none" stroke="' + bd.color + '" stroke-width="' + w * 3 + '"') + tag('fill="none" stroke="#fff" stroke-width="' + w + '"');
+    else s += tag('fill="none" stroke="' + bd.color + '" stroke-width="' + w + '"' + (DASH[bd.style] ? ' stroke-dasharray="' + DASH[bd.style] + '"' : ''));
+    return s;
+  }
+
+  function shapeTag(o, q) {
+    const w = Math.max(o.width, 1), g = Math.max(o.height, 1);
+    const x1 = Math.max(w - q, q), y1 = Math.max(g - q, q), mx = w / 2, my = g / 2;
+    const poly = pts => a => '<polygon points="' + pts + '" ' + a + '/>';
+    return {
+      Rectangle: a => '<rect x="' + q + '" y="' + q + '" width="' + (x1 - q) + '" height="' + (y1 - q) + '" ' + a + '/>',
+      RoundRectangle: a => '<rect x="' + q + '" y="' + q + '" width="' + (x1 - q) + '" height="' + (y1 - q) + '" rx="10" ry="10" ' + a + '/>',
+      Ellipse: a => '<ellipse cx="' + mx + '" cy="' + my + '" rx="' + (x1 - q) / 2 + '" ry="' + (y1 - q) / 2 + '" ' + a + '/>',
+      Triangle: poly(mx + ',' + q + ' ' + x1 + ',' + y1 + ' ' + q + ',' + y1),
+      Diamond: poly(mx + ',' + q + ' ' + x1 + ',' + my + ' ' + mx + ',' + y1 + ' ' + q + ',' + my),
+      Diagonal1: a => '<line x1="' + q + '" y1="' + q + '" x2="' + x1 + '" y2="' + y1 + '" ' + a + '/>',
+      Diagonal2: a => '<line x1="' + q + '" y1="' + y1 + '" x2="' + x1 + '" y2="' + q + '" ' + a + '/>',
+    }[o.shape];
+  }
+
   function objEl(b, o) {
     const selected = sel.band === b.name && sel.obj === o.name;
-    const e = h('div', { class: 'obj ' + o.kind.toLowerCase() + (selected ? ' selected' : '') + (o.kind === 'Memo' && o.frame ? ' frame' : '') });
+    const e = h('div', { class: 'obj ' + o.kind.toLowerCase() + (selected ? ' selected' : '') });
     e.style.left = o.left + 'px';
     e.style.top = o.top + 'px';
     e.style.width = o.width + 'px';
     e.style.height = o.height + 'px';
+    if (o.kind !== 'Line' && o.kind !== 'Shape') {
+      if (o.fill) e.style.background = o.fill;
+      cssBorder(e, o.border);
+    }
     if (o.kind === 'Memo') {
       const f = o.font;
       Object.assign(e.style, {
@@ -413,6 +648,10 @@ if (typeof document !== 'undefined') {
         fontStyle: f.italic ? 'italic' : 'normal',
         color: f.color,
         textAlign: o.align.toLowerCase(),
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: { Top: 'flex-start', Center: 'center', Bottom: 'flex-end' }[o.valign],
+        whiteSpace: o.wordWrap ? 'pre-wrap' : 'pre',
       });
       if (editing === o.name) {
         const ta = h('textarea', { value: o.text, spellcheck: false });
@@ -438,11 +677,27 @@ if (typeof document !== 'undefined') {
       e.addEventListener('dblclick', () => { editing = o.name; renderCanvas(); });
     } else if (o.kind === 'Line') {
       // Igual ao fr3: horizontal na borda de cima se largura >= altura, senão vertical na borda esquerda.
+      const bd = o.border;
+      const q = bd.style === 'Double' ? bd.width * 1.5 : bd.width / 2;
       const horiz = o.width >= o.height;
-      const x2 = horiz ? o.width : 0.5, y2 = horiz ? 0.5 : o.height;
-      e.innerHTML = '<svg width="' + Math.max(o.width, 1) + '" height="' + Math.max(o.height, 1) + '" style="overflow:visible"><line x1="0.5" y1="0.5" x2="' + x2 + '" y2="' + y2 + '" stroke="' + o.font.color + '" stroke-width="1"/></svg>';
-    } else {
-      e.style.borderColor = o.font.color;
+      const x2 = horiz ? o.width : q, y2 = horiz ? q : o.height;
+      const tag = a => '<line x1="' + (horiz ? 0 : q) + '" y1="' + (horiz ? q : 0) + '" x2="' + x2 + '" y2="' + y2 + '" ' + a + '/>';
+      e.innerHTML = '<svg width="' + Math.max(o.width, 1) + '" height="' + Math.max(o.height, 1) + '" style="overflow:visible">' + svgStroke(tag, bd, null) + '</svg>';
+    } else if (o.kind === 'Shape') {
+      const bd = o.border;
+      const q = bd.style === 'Double' ? bd.width * 1.5 : bd.width / 2;
+      e.innerHTML = '<svg width="' + Math.max(o.width, 1) + '" height="' + Math.max(o.height, 1) + '">' + svgStroke(shapeTag(o, q), bd, o.fill) + '</svg>';
+    } else if (o.kind === 'Picture') {
+      const ico = h('span', { class: 'pic-ico' });
+      ico.innerHTML = ICON_IMG;
+      e.append(ico, h('span', null, 'Imagem'), o.field ? h('span', { class: 'pic-field' }, (o.dataset ? o.dataset + '.' : '') + o.field) : null);
+    } else if (o.kind === 'CheckBox') {
+      const glyph = o.checked ? CHECK_GLYPH[o.checkStyle] : '';
+      const box = h('div', { class: 'cb-box' }, glyph);
+      box.style.fontSize = Math.max(8, Math.min(o.width, o.height) * 0.8) + 'px';
+      e.append(box);
+    } else if (o.kind === 'Barcode') {
+      e.append(h('div', { class: 'bc-bars' }), o.showText ? h('div', { class: 'bc-text' }, o.text) : null);
     }
     if (selected) ['nw', 'ne', 'sw', 'se'].forEach(k => e.append(h('div', { class: 'handle', 'data-h': k })));
     e.addEventListener('pointerdown', ev => {
@@ -464,7 +719,7 @@ if (typeof document !== 'undefined') {
       const strip = h('div', {
         class: 'band-strip' + (sel.band === b.name ? ' active' : '') + (sel.band === b.name && !sel.obj ? ' selected' : ''),
         onpointerdown: () => select(b.name, null),
-      }, h('span', null, BAND_LABEL[b.kind]), h('span', { class: 'band-name' }, b.name), b.dataset ? h('span', { class: 'band-ds' }, b.dataset) : null);
+      }, h('span', null, BAND_LABEL[b.kind]), h('span', { class: 'band-name' }, b.name), b.dataset ? h('span', { class: 'band-ds' }, b.dataset) : null, b.child ? h('span', { class: 'band-ds' }, '\u2192 ' + b.child) : null);
       const area = h('div', { class: 'band-area' });
       area.style.height = b.height + 'px';
       area.addEventListener('pointerdown', ev => { if (ev.target === area) select(b.name, null); });
@@ -489,11 +744,12 @@ if (typeof document !== 'undefined') {
       ondragstart: e => { dragData = { t: 'tool', kind: k }; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'copy'; },
       onclick: () => addObjectToSelected(k),
     }, OBJ_LABEL[k]));
-    const bands = BAND_ORDER.map(k => h('button', {
+    const bands = BAND_ORDER.filter(k => k !== 'Child').map(k => h('button', {
       type: 'button',
       disabled: SINGLE_BANDS.includes(k) && report.page.bands.some(b => b.kind === k),
       onclick: () => addBand(k),
     }, BAND_LABEL[k]));
+    bands.push(h('button', { type: 'button', id: 'btn-child', disabled: !selBand(), title: 'Cria uma banda filha e a liga à banda selecionada', onclick: addChild }, BAND_LABEL.Child));
     const tree = report.datasets.length ? report.datasets.map(d => h('div', null,
       h('div', { class: 'tree-ds' }, d.name),
       d.fields.length ? d.fields.map(f => h('div', {
@@ -510,8 +766,49 @@ if (typeof document !== 'undefined') {
     );
   }
 
+  // ----- editor de expressão (ƒx) -----
+  // modo: 'text' (memo/código de barras: campos entre colchetes), 'expr' (condições: campos entre <>) ou 'group' (campo puro)
+  function openExpr(src, mode, apply) {
+    const dlg = h('dialog', { class: 'expr-dlg' });
+    const area = h('textarea', { class: 'mono', rows: 4, spellcheck: false, value: src.value });
+    const pos = src.selectionStart == null ? area.value.length : src.selectionStart;
+    area.setSelectionRange(pos, src.selectionEnd == null ? pos : src.selectionEnd);
+    const put = (text, caret) => {
+      const s = area.selectionStart;
+      area.setRangeText(text, s, area.selectionEnd, 'end');
+      if (caret != null) area.setSelectionRange(s + caret, s + caret);
+      area.focus();
+    };
+    const item = (label, text, caret, sub, tip) => h('button', { type: 'button', class: 'item', title: tip || text, onclick: () => put(text, caret) },
+      h('span', { class: 'mono' }, label), sub ? h('span', { class: 'muted' }, sub) : null);
+    const fields = report.datasets.length ? report.datasets.map(d => h('div', null, h('div', { class: 'tree-ds' }, d.name),
+      d.fields.length ? d.fields.map(f => item(f, exprField(mode, d.name, f))) : h('div', { class: 'muted' }, 'Sem campos'))) : h('div', { class: 'muted' }, 'Nenhum dataset');
+    const vars = SYSTEM_VARS.concat(report.variables.map(v => v.name)).map(v => item(v, exprVar(mode, v)));
+    const funcs = FR3_FUNCS.map(g => h('div', null, h('div', { class: 'tree-ds' }, g[0]), g[1].map(f => {
+      const t = exprFunc(mode, f);
+      return item(f[1], t, exprCaret(t), f[2], f[2]);
+    })));
+    const close = () => { dlg.close(); dlg.remove(); };
+    dlg.append(
+      h('h2', null, 'Editor de expressão'),
+      area,
+      h('div', { class: 'expr-cols' },
+        h('div', null, h('h2', null, 'Campos'), fields),
+        h('div', null, h('h2', null, 'Variáveis'), vars),
+        h('div', null, h('h2', null, 'Funções'), funcs)),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'primary', onclick: () => { apply(area.value); close(); } }, 'Aplicar'),
+        h('button', { type: 'button', onclick: close }, 'Cancelar')));
+    dlg.addEventListener('cancel', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    area.focus();
+  }
+
   // ----- propriedades -----
   const row = (label, ctl) => h('label', { class: 'row' }, h('span', null, label), ctl);
+  const rowd = (label, ctl) => h('div', { class: 'row' }, h('span', null, label), ctl);
+  const grp = t => h('h3', null, t);
 
   function selectEl(opts, value, onchange) {
     const s = h('select', { onchange: e => onchange(e.target.value) }, opts.map(o => h('option', { value: o[0] }, o[1])));
@@ -524,10 +821,10 @@ if (typeof document !== 'undefined') {
     renderCanvas();
   }
 
-  function numField(label, target, key, min) {
+  function numField(label, target, key, min, step) {
     return row(label, h('input', {
       type: 'number',
-      step: 1,
+      step: step || 1,
       value: target[key],
       oninput: e => {
         const v = parseFloat(e.target.value);
@@ -548,11 +845,103 @@ if (typeof document !== 'undefined') {
         const ok = NAME_RE.test(v) && !taken.has(v);
         e.target.classList.toggle('invalid', !ok);
         if (!ok) return;
-        if (isBand) sel.band = v; else sel.obj = v;
+        if (isBand) {
+          sel.band = v;
+          report.page.bands.forEach(x => { if (x.child === target.name) x.child = v; });
+        } else sel.obj = v;
         target.name = v;
         edited();
       },
     }));
+  }
+
+  const chk = (label, obj, key, after) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', checked: obj[key], onchange: e => { obj[key] = e.target.checked; edited(); if (after) after(); } }), label);
+
+  // texto/expressão com botão ƒx; kind 'area' ou 'input'
+  function exprRow(label, obj, key, mode, area) {
+    const ctl = h(area ? 'textarea' : 'input', { type: area ? null : 'text', rows: area ? 3 : null, value: obj[key] == null ? '' : obj[key], spellcheck: false, oninput: e => { obj[key] = (mode === 'group' && !e.target.value) ? null : e.target.value; edited(); } });
+    const fx = h('button', { type: 'button', class: 'fx', title: 'Editor de expressão', onclick: () => openExpr(ctl, mode, v => { ctl.value = v; obj[key] = v; edited(); }) }, 'ƒx');
+    return rowd(label, h('div', { class: 'with-fx' }, ctl, fx));
+  }
+
+  // cor opcional (string "#rrggbb" ou null) com caixa "sem cor"
+  function optColor(label, obj, key) {
+    const color = h('input', { type: 'color', value: obj[key] || '#ffffff', disabled: obj[key] == null, oninput: e => { obj[key] = e.target.value; edited(); } });
+    const none = h('label', { class: 'check' }, h('input', {
+      type: 'checkbox',
+      checked: obj[key] == null,
+      onchange: e => { obj[key] = e.target.checked ? null : color.value; color.disabled = e.target.checked; edited(); },
+    }), 'Sem cor');
+    return rowd(label, h('div', { class: 'with-fx' }, color, none));
+  }
+
+  function colorField(label, obj, key, also) {
+    return row(label, h('input', { type: 'color', value: obj[key], oninput: e => { obj[key] = e.target.value; if (also) also(e.target.value); edited(); } }));
+  }
+
+  function strokeFields(o) {
+    const bd = o.border;
+    return [
+      numField('Largura', bd, 'width', 0.5, 0.5),
+      colorField('Cor', bd, 'color', v => { o.font.color = v; }),
+      row('Estilo', selectEl(BORDER_STYLES, bd.style, v => { bd.style = v; edited(); })),
+    ];
+  }
+
+  function borderGroup(o) {
+    const bd = o.border;
+    const all = v => { BORDER_SIDES.forEach(s => { bd.lines[s[0]] = v; }); edited(); renderProps(); };
+    return [
+      grp('Borda'),
+      h('div', { class: 'checks' }, BORDER_SIDES.map(s => chk(s[1], bd.lines, s[0]))),
+      h('div', { class: 'actions tight' },
+        h('button', { type: 'button', onclick: () => all(true) }, 'Todas'),
+        h('button', { type: 'button', onclick: () => all(false) }, 'Nenhuma')),
+      ...strokeFields(o),
+    ];
+  }
+
+  function dsFieldRows(o) {
+    const ds = report.datasets.find(d => d.name === o.dataset);
+    const fields = ds ? ds.fields.slice() : [];
+    if (o.field && !fields.includes(o.field)) fields.push(o.field);
+    return [
+      row('Dataset', selectEl([['', '(nenhum)']].concat(report.datasets.map(d => [d.name, d.name])), o.dataset, v => { o.dataset = v || null; o.field = null; edited(); renderProps(); })),
+      row('Campo', selectEl([['', '(nenhum)']].concat(fields.map(f => [f, f])), o.field, v => { o.field = v || null; edited(); })),
+    ];
+  }
+
+  function formatGroup(o) {
+    const fm = o.format;
+    const idx = fm ? FORMAT_PRESETS.findIndex(p => p[2] === fm.kind && p[3] === fm.formatStr) : -1;
+    const opts = [['', '(nenhum)']].concat(FORMAT_PRESETS.map((p, i) => [String(i), p[0] + ': ' + p[1]]), [['custom', 'Personalizado']]);
+    const out = [grp('Formato'), row('Formato', selectEl(opts, !fm ? '' : idx >= 0 ? String(idx) : 'custom', v => {
+      if (v === '') o.format = null;
+      else if (v === 'custom') o.format = { kind: fm ? fm.kind : 'Numeric', formatStr: fm ? fm.formatStr : '' };
+      else o.format = { kind: FORMAT_PRESETS[+v][2], formatStr: FORMAT_PRESETS[+v][3] };
+      edited();
+      renderProps();
+    }))];
+    if (fm && idx < 0) {
+      out.push(
+        row('Tipo', selectEl(FORMAT_KINDS.map(k => [k, k]), fm.kind, v => { fm.kind = v; edited(); })),
+        row('Máscara', h('input', { type: 'text', class: 'mono', value: fm.formatStr, spellcheck: false, oninput: e => { fm.formatStr = e.target.value; edited(); } })));
+    }
+    return out;
+  }
+
+  function highlightGroup(o) {
+    const hl = o.highlight;
+    const out = [grp('Destaque'), h('label', { class: 'check' }, h('input', {
+      type: 'checkbox',
+      checked: !!hl,
+      onchange: e => { o.highlight = e.target.checked ? { condition: '', fontColor: '#ff0000', fill: null, bold: false } : null; edited(); renderProps(); },
+    }), 'Destaque condicional')];
+    if (hl) {
+      out.push(exprRow('Condição', hl, 'condition', 'expr', true), colorField('Cor da fonte', hl, 'fontColor'), optColor('Fundo', hl, 'fill'), h('div', { class: 'checks' }, chk('Negrito', hl, 'bold')));
+    }
+    return out;
   }
 
   function renderProps() {
@@ -566,27 +955,51 @@ if (typeof document !== 'undefined') {
         numField('Largura', o, 'width', GRID), numField('Altura', o, 'height', o.kind === 'Line' ? 0 : GRID));
       if (o.kind === 'Memo') {
         const f = o.font;
-        const chk = (label, obj, key) => h('label', { class: 'check' },
-          h('input', { type: 'checkbox', checked: obj[key], onchange: e => { obj[key] = e.target.checked; edited(); } }), label);
         box.append(
-          row('Texto', h('textarea', { rows: 3, value: o.text, spellcheck: false, oninput: e => { o.text = e.target.value; edited(); } })),
+          exprRow('Texto', o, 'text', 'text', true),
           row('Fonte', h('input', { type: 'text', value: f.name, list: 'fonts', oninput: e => { f.name = e.target.value || 'Arial'; edited(); } })),
           h('datalist', { id: 'fonts' }, FONTS.map(n => h('option', { value: n }))),
           row('Tamanho', h('input', { type: 'number', min: 1, step: 1, value: f.size, oninput: e => { const v = parseFloat(e.target.value); if (v > 0) { f.size = v; edited(); } } })),
-          row('Cor', h('input', { type: 'color', value: f.color, oninput: e => { f.color = e.target.value; edited(); } })),
+          colorField('Cor', f, 'color'),
           row('Alinhamento', selectEl(ALIGNS, o.align, v => { o.align = v; edited(); })),
-          h('div', { class: 'checks' }, chk('Negrito', f, 'bold'), chk('Itálico', f, 'italic'), chk('Moldura', o, 'frame')),
-        );
+          row('Vertical', selectEl(VALIGNS, o.valign, v => { o.valign = v; edited(); })),
+          h('div', { class: 'checks' }, chk('Negrito', f, 'bold'), chk('Itálico', f, 'italic'), chk('Quebra de linha', o, 'wordWrap'), chk('Esticar altura', o, 'stretch')),
+          grp('Preenchimento'), optColor('Cor', o, 'fill'),
+          ...borderGroup(o), ...formatGroup(o), ...highlightGroup(o));
+      } else if (o.kind === 'Picture') {
+        box.append(...dsFieldRows(o),
+          h('div', { class: 'checks' }, chk('Esticar', o, 'stretched'), chk('Manter proporção', o, 'keepAspect'), chk('Centralizar', o, 'center')),
+          grp('Preenchimento'), optColor('Cor', o, 'fill'), ...borderGroup(o));
+      } else if (o.kind === 'CheckBox') {
+        box.append(...dsFieldRows(o),
+          row('Estilo', selectEl(CHECK_STYLES, o.checkStyle, v => { o.checkStyle = v; edited(); })),
+          h('div', { class: 'checks' }, chk('Marcada', o, 'checked')),
+          exprRow('Expressão', o, 'text', 'expr', false),
+          grp('Preenchimento'), optColor('Cor', o, 'fill'), ...borderGroup(o));
+      } else if (o.kind === 'Barcode') {
+        box.append(
+          row('Tipo', selectEl(BAR_TYPES.map(t => [t, t]), o.barType, v => { o.barType = v; edited(); })),
+          exprRow('Conteúdo', o, 'text', 'text', false),
+          h('div', { class: 'checks' }, chk('Mostrar texto', o, 'showText')),
+          ...borderGroup(o));
+      } else if (o.kind === 'Shape') {
+        box.append(row('Forma', selectEl(SHAPES, o.shape, v => { o.shape = v; edited(); })),
+          grp('Preenchimento'), optColor('Cor', o, 'fill'), grp('Traço'), ...strokeFields(o));
       } else {
-        box.append(row('Cor', h('input', { type: 'color', value: o.font.color, oninput: e => { o.font.color = e.target.value; edited(); } })));
+        box.append(grp('Traço'), ...strokeFields(o));
       }
       box.append(h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeObject(b, o) }, 'Remover objeto')));
     } else if (b) {
       box.append(h('h2', null, 'Banda ' + BAND_LABEL[b.kind].toLowerCase()), nameField(b, true), numField('Altura', b, 'height', 8));
-      if (b.kind === 'MasterData') {
-        box.append(row('Dataset', selectEl([['', '(nenhum)']].concat(report.datasets.map(d => [d.name, d.name])), b.dataset, v => { b.dataset = v || null; edited(); })));
+      if (DATA_BANDS.includes(b.kind)) {
+        box.append(row('Dataset', selectEl([['', '(nenhum)']].concat(report.datasets.map(d => [d.name, d.name])), b.dataset, v => { b.dataset = v || null; edited(); renderCanvas(); })));
       }
-      box.append(h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeBand(b) }, 'Remover banda')));
+      if (b.kind === 'GroupHeader') box.append(exprRow('Condição', b, 'condition', 'group', false));
+      const kids = report.page.bands.filter(x => x.kind === 'Child' && x !== b);
+      box.append(
+        row('Banda filha', selectEl([['', '(nenhuma)']].concat(kids.map(x => [x.name, x.name])), b.child, v => { b.child = v || null; edited(); })),
+        h('div', { class: 'checks' }, chk('Nova página', b, 'startNewPage'), chk('Esticar', b, 'stretch')),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeBand(b) }, 'Remover banda')));
     } else {
       const p = report.page;
       box.append(h('h2', null, 'Página (mm)'),
@@ -627,7 +1040,10 @@ if (typeof document !== 'undefined') {
     const d = report.datasets[dsIndex];
     if (!d || !confirm('Remover o dataset ' + d.name + '?')) return;
     report.datasets.splice(dsIndex, 1);
-    report.page.bands.forEach(b => { if (b.dataset === d.name) b.dataset = null; });
+    report.page.bands.forEach(b => {
+      if (b.dataset === d.name) b.dataset = null;
+      b.objects.forEach(x => { if (x.dataset === d.name) { x.dataset = null; x.field = null; } });
+    });
     dsIndex = Math.max(0, Math.min(dsIndex, report.datasets.length - 1));
     changed();
     renderAll();
@@ -658,7 +1074,7 @@ if (typeof document !== 'undefined') {
     const box = $('data-detail');
     box.textContent = '';
     const d = report.datasets[dsIndex];
-    if (!d) { box.append(h('p', { class: 'muted' }, 'Adicione um dataset para começar.')); return; }
+    if (!d) { box.append(h('p', { class: 'muted' }, 'Adicione um dataset para começar.'), variablesSection()); return; }
     const status = h('span', { class: 'status' });
     const btn = h('button', { type: 'button', onclick: () => detectFields(d, status, btn) }, 'Detectar campos');
     box.append(
@@ -672,7 +1088,10 @@ if (typeof document !== 'undefined') {
           const ok = NAME_RE.test(v) && !report.datasets.some(x => x !== d && x.name === v);
           e.target.classList.toggle('invalid', !ok);
           if (!ok) return;
-          report.page.bands.forEach(b => { if (b.dataset === d.name) b.dataset = v; });
+          report.page.bands.forEach(b => {
+            if (b.dataset === d.name) b.dataset = v;
+            b.objects.forEach(x => { if (x.dataset === d.name) x.dataset = v; });
+          });
           d.name = v;
           changed();
           renderDataList();
@@ -693,7 +1112,40 @@ if (typeof document !== 'undefined') {
         spellcheck: false,
         oninput: e => { d.fields = e.target.value.split(',').map(s => s.trim()).filter(Boolean); changed(); renderLeft(); },
       })),
+      variablesSection(),
     );
+  }
+
+  function variablesSection() {
+    const sec = h('section', { class: 'vars' }, h('h2', null, 'Variáveis do relatório'),
+      h('p', { class: 'muted' }, "O valor é uma expressão FR3; texto vai entre aspas simples, ex.: 'abc'. Use no texto como [Nome]."));
+    report.variables.forEach((v, i) => {
+      const ctl = h('input', { type: 'text', class: 'mono', value: v.value, spellcheck: false, placeholder: 'expressão', oninput: e => { v.value = e.target.value; changed(); } });
+      sec.append(h('div', { class: 'var-row' },
+        h('input', {
+          type: 'text',
+          value: v.name,
+          spellcheck: false,
+          placeholder: 'Nome',
+          oninput: e => {
+            const n = e.target.value.trim();
+            const ok = NAME_RE.test(n) && !report.variables.some(x => x !== v && x.name === n);
+            e.target.classList.toggle('invalid', !ok);
+            if (ok) { v.name = n; changed(); }
+          },
+        }),
+        ctl,
+        h('button', { type: 'button', class: 'fx', title: 'Editor de expressão', onclick: () => openExpr(ctl, 'expr', t => { ctl.value = t; v.value = t; changed(); }) }, '\u0192x'),
+        h('button', { type: 'button', class: 'danger', title: 'Remover variável', onclick: () => { report.variables.splice(i, 1); changed(); renderDataDetail(); } }, 'Remover')));
+    });
+    sec.append(h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => {
+      let n = 1;
+      while (report.variables.some(x => x.name === 'Var' + n)) n++;
+      report.variables.push({ name: 'Var' + n, value: '' });
+      changed();
+      renderDataDetail();
+    } }, 'Adicionar variável')));
+    return sec;
   }
 
   // ----- geral -----

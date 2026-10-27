@@ -4,7 +4,7 @@
   {
    "name": "Clientes",
    "connection": "Ado",
-   "sql": "select id, nome, cidade from clientes",
+   "sql": "select id, nome, cidade from clientes order by cidade",
    "fields": [
     "id",
     "nome",
@@ -44,9 +44,23 @@
        "color": "#000000"
       },
       "align": "Center",
-      "frame": false
+      "border": {
+       "lines": {
+        "left": false,
+        "right": false,
+        "top": false,
+        "bottom": false
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      }
      }
-    ]
+    ],
+    "condition": null,
+    "child": null,
+    "startNewPage": false,
+    "stretch": false
    },
    {
     "name": "PageHeader1",
@@ -70,7 +84,17 @@
        "color": "#000000"
       },
       "align": "Left",
-      "frame": true
+      "border": {
+       "lines": {
+        "left": true,
+        "right": true,
+        "top": true,
+        "bottom": true
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      }
      },
      {
       "name": "MemoNome",
@@ -88,7 +112,17 @@
        "color": "#000000"
       },
       "align": "Left",
-      "frame": true
+      "border": {
+       "lines": {
+        "left": true,
+        "right": true,
+        "top": true,
+        "bottom": true
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      }
      },
      {
       "name": "MemoCidade",
@@ -106,7 +140,17 @@
        "color": "#000000"
       },
       "align": "Left",
-      "frame": true
+      "border": {
+       "lines": {
+        "left": true,
+        "right": true,
+        "top": true,
+        "bottom": true
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      }
      },
      {
       "name": "Line1",
@@ -124,7 +168,62 @@
        "color": "#000000"
       },
       "align": "Left",
-      "frame": false
+      "border": {
+       "lines": {
+        "left": false,
+        "right": false,
+        "top": false,
+        "bottom": false
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      }
+     }
+    ],
+    "condition": null,
+    "child": null,
+    "startNewPage": false,
+    "stretch": false
+   },
+   {
+    "name": "GroupHeader1",
+    "kind": "GroupHeader",
+    "height": 24,
+    "dataset": null,
+    "condition": "Clientes.\"cidade\"",
+    "child": null,
+    "startNewPage": false,
+    "stretch": false,
+    "objects": [
+     {
+      "name": "MemoGrupo",
+      "kind": "Memo",
+      "left": 0,
+      "top": 2,
+      "width": 400,
+      "height": 20,
+      "text": "Cidade: [Clientes.\"cidade\"]",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": true,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "border": {
+       "lines": {
+        "left": false,
+        "right": false,
+        "top": false,
+        "bottom": false
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      },
+      "fill": "#d8dee9"
      }
     ]
    },
@@ -149,8 +248,28 @@
        "italic": false,
        "color": "#000000"
       },
-      "align": "Left",
-      "frame": false
+      "align": "Right",
+      "border": {
+       "lines": {
+        "left": false,
+        "right": false,
+        "top": false,
+        "bottom": false
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      },
+      "format": {
+       "kind": "Numeric",
+       "formatStr": "%2.2n"
+      },
+      "highlight": {
+       "condition": "<Clientes.\"id\"> > 100",
+       "fontColor": "#bf616a",
+       "fill": "#ebcb8b",
+       "bold": true
+      }
      },
      {
       "name": "MemoDadoNome",
@@ -168,7 +287,17 @@
        "color": "#000000"
       },
       "align": "Left",
-      "frame": false
+      "border": {
+       "lines": {
+        "left": false,
+        "right": false,
+        "top": false,
+        "bottom": false
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      }
      },
      {
       "name": "MemoDadoCidade",
@@ -186,9 +315,52 @@
        "color": "#000000"
       },
       "align": "Left",
-      "frame": false
+      "border": {
+       "lines": {
+        "left": false,
+        "right": false,
+        "top": false,
+        "bottom": false
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      }
+     },
+     {
+      "name": "CheckAtivo",
+      "kind": "CheckBox",
+      "left": 580,
+      "top": 2,
+      "width": 16,
+      "height": 16,
+      "text": "<Clientes.\"id\"> > 100",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "border": {
+       "lines": {
+        "left": true,
+        "right": true,
+        "top": true,
+        "bottom": true
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      },
+      "checkStyle": "Check"
      }
-    ]
+    ],
+    "condition": null,
+    "child": null,
+    "startNewPage": false,
+    "stretch": false
    },
    {
     "name": "PageFooter1",
@@ -212,10 +384,30 @@
        "color": "#000000"
       },
       "align": "Right",
-      "frame": false
+      "border": {
+       "lines": {
+        "left": false,
+        "right": false,
+        "top": false,
+        "bottom": false
+       },
+       "width": 1,
+       "color": "#000000",
+       "style": "Solid"
+      }
      }
-    ]
+    ],
+    "condition": null,
+    "child": null,
+    "startNewPage": false,
+    "stretch": false
    }
   ]
- }
+ },
+ "variables": [
+  {
+   "name": "Empresa",
+   "value": "'Minha empresa'"
+  }
+ ]
 }
