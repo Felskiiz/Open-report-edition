@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Fast Report</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-tab="design">
+  <header id="topbar">
+    <span class="brand">Open Fast Report</span>
+    <label class="name-field"><span>Relatório</span><input id="report-name" type="text" spellcheck="false"></label>
+    <span class="spacer"></span>
+    <button id="btn-new" type="button">Novo</button>
+    <button id="btn-open" type="button">Abrir</button>
+    <input id="file-open" type="file" accept=".json,application/json" hidden>
+    <button id="btn-save" type="button">Salvar</button>
+    <button id="btn-export" type="button" class="primary">Exportar FR3</button>
+  </header>
+  <div id="aviso" role="alert" hidden>
+    <span id="aviso-text"></span>
+    <button id="aviso-close" type="button" title="Fechar">Fechar</button>
+  </div>
+  <main id="main">
+    <aside id="left" class="panel"></aside>
+    <section id="center">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-design" data-tab="design" class="selected">Design</button>
+        <button type="button" role="tab" id="tab-data" data-tab="data">Dados</button>
+      </div>
+      <div id="view-design" class="view">
+        <div id="canvas"><div id="page"></div></div>
+      </div>
+      <div id="view-data" class="view" hidden>
+        <div id="data-list" class="data-list"></div>
+        <div id="data-detail" class="data-detail"></div>
+      </div>
+    </section>
+    <aside id="props" class="panel"></aside>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

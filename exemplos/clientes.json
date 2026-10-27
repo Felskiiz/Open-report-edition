@@ -1,0 +1,221 @@
+{
+ "name": "Clientes",
+ "datasets": [
+  {
+   "name": "Clientes",
+   "connection": "Ado",
+   "sql": "select id, nome, cidade from clientes",
+   "fields": [
+    "id",
+    "nome",
+    "cidade"
+   ]
+  }
+ ],
+ "page": {
+  "paperWidth": 210,
+  "paperHeight": 297,
+  "margins": {
+   "left": 10,
+   "right": 10,
+   "top": 10,
+   "bottom": 10
+  },
+  "bands": [
+   {
+    "name": "ReportTitle1",
+    "kind": "ReportTitle",
+    "height": 40,
+    "dataset": null,
+    "objects": [
+     {
+      "name": "MemoTitulo",
+      "kind": "Memo",
+      "left": 0,
+      "top": 5,
+      "width": 718,
+      "height": 30,
+      "text": "Relatório de clientes",
+      "font": {
+       "name": "Arial",
+       "size": 16,
+       "bold": true,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Center",
+      "frame": false
+     }
+    ]
+   },
+   {
+    "name": "PageHeader1",
+    "kind": "PageHeader",
+    "height": 32,
+    "dataset": null,
+    "objects": [
+     {
+      "name": "MemoId",
+      "kind": "Memo",
+      "left": 0,
+      "top": 2,
+      "width": 60,
+      "height": 24,
+      "text": "ID",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "frame": true
+     },
+     {
+      "name": "MemoNome",
+      "kind": "Memo",
+      "left": 60,
+      "top": 2,
+      "width": 300,
+      "height": 24,
+      "text": "Nome",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "frame": true
+     },
+     {
+      "name": "MemoCidade",
+      "kind": "Memo",
+      "left": 360,
+      "top": 2,
+      "width": 200,
+      "height": 24,
+      "text": "Cidade",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "frame": true
+     },
+     {
+      "name": "Line1",
+      "kind": "Line",
+      "left": 0,
+      "top": 28,
+      "width": 718,
+      "height": 0,
+      "text": "",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "frame": false
+     }
+    ]
+   },
+   {
+    "name": "MasterData1",
+    "kind": "MasterData",
+    "height": 22,
+    "dataset": "Clientes",
+    "objects": [
+     {
+      "name": "MemoDadoId",
+      "kind": "Memo",
+      "left": 0,
+      "top": 0,
+      "width": 60,
+      "height": 20,
+      "text": "[Clientes.\"id\"]",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "frame": false
+     },
+     {
+      "name": "MemoDadoNome",
+      "kind": "Memo",
+      "left": 60,
+      "top": 0,
+      "width": 300,
+      "height": 20,
+      "text": "[Clientes.\"nome\"]",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "frame": false
+     },
+     {
+      "name": "MemoDadoCidade",
+      "kind": "Memo",
+      "left": 360,
+      "top": 0,
+      "width": 200,
+      "height": 20,
+      "text": "[Clientes.\"cidade\"]",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Left",
+      "frame": false
+     }
+    ]
+   },
+   {
+    "name": "PageFooter1",
+    "kind": "PageFooter",
+    "height": 24,
+    "dataset": null,
+    "objects": [
+     {
+      "name": "MemoPagina",
+      "kind": "Memo",
+      "left": 418,
+      "top": 2,
+      "width": 300,
+      "height": 20,
+      "text": "Página [Page#]",
+      "font": {
+       "name": "Arial",
+       "size": 10,
+       "bold": false,
+       "italic": false,
+       "color": "#000000"
+      },
+      "align": "Right",
+      "frame": false
+     }
+    ]
+   }
+  ]
+ }
+}
