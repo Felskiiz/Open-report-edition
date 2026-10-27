@@ -9,31 +9,84 @@
 <body data-tab="design">
   <header id="topbar">
     <span class="brand">Open Fast Report</span>
-    <label class="name-field"><span>Relatório</span><input id="report-name" type="text" spellcheck="false"></label>
+    <label class="name-field"><span data-i18n="err.relatorio">Relatório</span><input id="report-name" type="text" spellcheck="false"></label>
     <span class="spacer"></span>
-    <button id="btn-new" type="button">Novo</button>
-    <button id="btn-open" type="button">Abrir</button>
+    <button id="btn-undo" type="button" data-i18n-title="app.desfazerCtrlZ" data-i18n="app.desfazer" title="Desfazer (Ctrl+Z)">Desfazer</button>
+    <button id="btn-redo" type="button" data-i18n-title="app.refazerCtrlY" data-i18n="app.refazer" title="Refazer (Ctrl+Y)">Refazer</button>
+    <button id="btn-new" type="button" data-i18n="app.novo">Novo</button>
+    <button id="btn-wizard" type="button" title="Assistente de novo relatório" data-i18n-title="app.assistenteDeNovo" data-i18n="app.novoRelatorio">Novo relatório</button>
+    <button id="btn-open" type="button" data-i18n="app.abrir">Abrir</button>
     <input id="file-open" type="file" accept=".json,application/json" hidden>
-    <button id="btn-save" type="button">Salvar</button>
-    <button id="btn-export" type="button" class="primary">Exportar FR3</button>
+    <button id="btn-save" type="button" data-i18n="app.salvar">Salvar</button>
+    <button id="btn-open-fr3" type="button" title="Importar um relatório .fr3" data-i18n-title="app.importarUmRelatorio" data-i18n="app.abrirFr3">Abrir .fr3</button>
+    <input id="file-fr3" type="file" accept=".fr3,.FR3" hidden>
+    <button id="btn-export" type="button" class="primary" title="Salvar como .fr3" data-i18n-title="app.salvarComoFr3" data-i18n="app.salvarFr3">Salvar .fr3</button>
+    <select id="lang" data-i18n-title="app.idioma" title="Idioma"><option value="pt">PT</option><option value="en">EN</option></select>
   </header>
   <div id="aviso" role="alert" hidden>
     <span id="aviso-text"></span>
-    <button id="aviso-close" type="button" title="Fechar">Fechar</button>
+    <button id="aviso-close" type="button" title="Fechar" data-i18n-title="app.fechar" data-i18n="app.fechar">Fechar</button>
   </div>
   <main id="main">
     <aside id="left" class="panel"></aside>
     <section id="center">
       <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="tab-design" data-tab="design" class="selected">Design</button>
-        <button type="button" role="tab" id="tab-data" data-tab="data">Dados</button>
+        <button type="button" role="tab" id="tab-design" data-tab="design" class="selected" data-i18n="app.design">Design</button>
+        <button type="button" role="tab" id="tab-data" data-tab="data" data-i18n="tbl.dados">Dados</button>
+        <button type="button" role="tab" id="tab-preview" data-tab="preview" data-i18n="data.previa">Prévia</button>
+        <button type="button" role="tab" id="tab-code" data-tab="code" data-i18n="tbl.codigo">Código</button>
       </div>
       <div id="view-design" class="view">
-        <div id="canvas"><div id="page"></div></div>
+        <div id="pagebar">
+          <div id="page-tabs"></div>
+          <span class="spacer"></span>
+          <label class="zoom-field"><span data-i18n="ui.zoom">Zoom</span>
+            <select id="zoom">
+              <option value="0.5">50%</option>
+              <option value="0.75">75%</option>
+              <option value="1" selected>100%</option>
+              <option value="1.5">150%</option>
+              <option value="2">200%</option>
+            </select>
+          </label>
+        </div>
+        <div id="stage">
+          <div id="ruler-corner"></div>
+          <div id="ruler-h" class="ruler"></div>
+          <div id="ruler-v" class="ruler"></div>
+          <div id="canvas"><div id="page"></div></div>
+        </div>
       </div>
       <div id="view-data" class="view" hidden>
         <div id="data-list" class="data-list"></div>
         <div id="data-detail" class="data-detail"></div>
+      </div>
+      <div id="view-preview" class="view" hidden>
+        <div id="prevbar">
+          <label class="zoom-field"><span data-i18n="err.pagina">Página</span><select id="prev-page"></select></label>
+          <button id="prev-prev" type="button" data-i18n="app.anterior">Anterior</button>
+          <span id="prev-info"></span>
+          <button id="prev-next" type="button" data-i18n="app.proxima">Próxima</button>
+          <span id="prev-note" class="muted"></span>
+          <span class="spacer"></span>
+          <label class="zoom-field"><span data-i18n="ui.zoom">Zoom</span>
+            <select id="prev-zoom">
+              <option value="0.5">50%</option>
+              <option value="0.75">75%</option>
+              <option value="1" selected>100%</option>
+              <option value="1.5">150%</option>
+              <option value="2">200%</option>
+            </select>
+          </label>
+        </div>
+        <div id="prev-area"><div id="prev-paper"></div></div>
+      </div>
+      <div id="view-code" class="view" hidden>
+        <pre id="code-gutter" aria-hidden="true">1</pre>
+        <div class="code-wrap">
+          <pre id="code-hl" aria-hidden="true"></pre>
+          <textarea id="code-text" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="Script do relatório (PascalScript)" data-i18n-aria="app.scriptDoRelatorio"></textarea>
+        </div>
       </div>
     </section>
     <aside id="props" class="panel"></aside>

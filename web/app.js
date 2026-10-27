@@ -24,16 +24,35 @@ const BAND_LABEL = {
   Overlay: 'Sobreposição',
   Child: 'Banda filha',
 };
-const OBJ_KINDS = ['Memo', 'Line', 'Shape', 'Picture', 'CheckBox', 'Barcode'];
-const OBJ_LABEL = { Memo: 'Texto', Line: 'Linha', Shape: 'Forma', Picture: 'Imagem', CheckBox: 'Caixa de seleção', Barcode: 'Código de barras' };
-const OBJ_SIZE = { Memo: [120, 18.89765], Line: [120, 0], Shape: [120, 40], Picture: [100, 100], CheckBox: [16, 16], Barcode: [160, 60] };
+const OBJ_KINDS = ['Memo', 'SysMemo', 'Line', 'Shape', 'Picture', 'CheckBox', 'Barcode', 'Gradient', 'Rich', 'SubReport', 'CrossTab'];
+const OBJ_KINDS_ALL = OBJ_KINDS.concat('Raw');
+const RAW_BAND = '@raw';
+const MEMO_KINDS = ['Memo', 'SysMemo'];
+const OBJ_LABEL = { Memo: 'Texto', Line: 'Linha', Shape: 'Forma', Picture: 'Imagem', CheckBox: 'Caixa de seleção', Barcode: 'Código de barras', SysMemo: 'Texto do sistema', Gradient: 'Gradiente', Rich: 'Texto rico', SubReport: 'Subreport', CrossTab: 'Tabela cruzada', Raw: 'Componente' };
+const OBJ_SIZE = { Memo: [120, 18.89765], Line: [120, 0], Shape: [120, 40], Picture: [100, 100], CheckBox: [16, 16], Barcode: [160, 60], SysMemo: [120, 18.89765], Gradient: [120, 40], Rich: [160, 60], SubReport: [160, 40], CrossTab: [240, 80], Raw: [100, 40] };
 const CONNECTIONS = [['Ado', 'ADO'], ['Ibx', 'IBX'], ['Dbx', 'DBX'], ['Fib', 'FIB']];
-const ALIGNS = [['Left', 'Esquerda'], ['Center', 'Centro'], ['Right', 'Direita']];
+const PARAM_TYPES = ['ftString', 'ftInteger', 'ftFloat', 'ftDate', 'ftDateTime', 'ftBoolean', 'ftCurrency'];
+const WHERE_OPS = ['=', '<>', '>', '<', '>=', '<=', 'LIKE', 'IN'];
+const ALIGNS = [['Left', 'Esquerda'], ['Center', 'Centro'], ['Right', 'Direita'], ['Justify', 'Justificado']];
 const VALIGNS = [['Top', 'Topo'], ['Center', 'Meio'], ['Bottom', 'Base']];
 const BORDER_STYLES = [['Solid', 'Sólida'], ['Dash', 'Tracejada'], ['Dot', 'Pontilhada'], ['DashDot', 'Traço-ponto'], ['DashDotDot', 'Traço-ponto-ponto'], ['Double', 'Dupla']];
 const BORDER_SIDES = [['left', 'Esq.'], ['right', 'Dir.'], ['top', 'Topo'], ['bottom', 'Base']];
 const SHAPES = [['Rectangle', 'Retângulo'], ['RoundRectangle', 'Retângulo arredondado'], ['Ellipse', 'Elipse'], ['Triangle', 'Triângulo'], ['Diamond', 'Losango'], ['Diagonal1', 'Diagonal \\'], ['Diagonal2', 'Diagonal /']];
 const CHECK_STYLES = [['Check', 'Visto'], ['Cross', 'Cruz'], ['LineCross', 'Cruz em linha'], ['Plus', 'Mais']];
+const GRADIENTS = [['Horizontal', 'Horizontal'], ['Vertical', 'Vertical'], ['Elliptic', 'Elíptico'], ['Rectangle', 'Retangular'], ['VertCenter', 'Vertical do centro'], ['HorizCenter', 'Horizontal do centro']];
+const ROTATIONS = [0, 90, 180, 270];
+// milímetros, em retrato
+const PAPERS = [['A4', 210, 297], ['A3', 297, 420], ['A5', 148, 210], ['Letter', 215.9, 279.4], ['Legal', 215.9, 355.6], ['B5', 176, 250]];
+const EVENT_NAMES = ['OnBeforePrint', 'OnAfterPrint', 'OnAfterData', 'OnPreviewClick'];
+const CONTROL_KINDS = ['Button', 'Label', 'Edit', 'CheckBox', 'ComboBox', 'DateEdit', 'GroupBox', 'BitBtn'];
+const CONTROL_KINDS_ALL = CONTROL_KINDS.concat('Custom');
+const CAPTION_KINDS = ['Button', 'Label', 'CheckBox', 'GroupBox', 'BitBtn', 'Custom'];
+const CONTROL_LABEL = { Button: 'Botão', Label: 'Rótulo', Edit: 'Campo de texto', CheckBox: 'Caixa de seleção', ComboBox: 'Lista suspensa', DateEdit: 'Data', GroupBox: 'Moldura', BitBtn: 'Botão com glifo', Custom: 'Componente' };
+const CONTROL_SIZE = { Button: [76, 24], Label: [64, 16], Edit: [120, 20], CheckBox: [96, 16], ComboBox: [120, 20], DateEdit: [120, 20], GroupBox: [200, 120], BitBtn: [76, 24], Custom: [120, 60] };
+const CONTROL_EVENTS = ['OnClick', 'OnChange', 'OnEnter', 'OnExit'];
+const DIALOG_EVENTS = ['OnShow', 'OnActivate'];
+const DEFAULT_SCRIPT = 'begin\n\nend.';
+const PNG_RE = /^data:image\/png;base64,/;
 const FORMAT_KINDS = ['Numeric', 'DateTime', 'Boolean', 'Text'];
 const BAR_TYPES = ['bcCode_2_5_interleaved', 'bcCode_2_5_industrial', 'bcCode_2_5_matrix', 'bcCode39', 'bcCode39Extended', 'bcCode128A', 'bcCode128B', 'bcCode128C', 'bcCode93', 'bcCode93Extended', 'bcCodeMSI', 'bcCodePostNet', 'bcCodeCodabar', 'bcCodeEAN8', 'bcCodeEAN13', 'bcCodeUPC_A', 'bcCodeUPC_E0', 'bcCodeUPC_E1'];
 // presets de formato: [grupo, rótulo, kind, formatStr em Delphi/FR3]. Origem: FastReport.Base/Format/{Number,Currency,Percent,Date,Time,Boolean}Format.cs (MIT).
@@ -114,15 +133,158 @@ const MEMO_H = OBJ_SIZE.Memo[1];
 const BAND_H = 22.67718;
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const ORIENTATIONS = ['Portrait', 'Landscape'];
+const ZOOMS = [0.5, 0.75, 1, 1.5, 2];
 
 const snap = v => Math.round(v / GRID) * GRID;
 const round5 = v => Math.round(v * 1e5) / 1e5;
-const contentWidth = r => (r.page.paperWidth - r.page.margins.left - r.page.margins.right) * PX_PER_MM;
-const contentHeight = r => (r.page.paperHeight - r.page.margins.top - r.page.margins.bottom) * PX_PER_MM;
+const contentWidth = p => (p.paperWidth - p.margins.left - p.margins.right) * PX_PER_MM;
+const contentHeight = p => (p.paperHeight - p.margins.top - p.margins.bottom) * PX_PER_MM;
+
+// CSS do preenchimento do Gradient: fill → endColor conforme o estilo
+function gradientCss(o) {
+  const a = o.fill || '#ffffff', z = o.endColor || '#ffffff';
+  return {
+    Horizontal: 'linear-gradient(to right, ' + a + ', ' + z + ')',
+    Vertical: 'linear-gradient(to bottom, ' + a + ', ' + z + ')',
+    Elliptic: 'radial-gradient(ellipse farthest-corner at center, ' + a + ', ' + z + ')',
+    Rectangle: 'radial-gradient(ellipse closest-side at center, ' + a + ', ' + z + ')',
+    VertCenter: 'linear-gradient(to bottom, ' + a + ', ' + z + ' 50%, ' + a + ')',
+    HorizCenter: 'linear-gradient(to right, ' + a + ', ' + z + ' 50%, ' + a + ')',
+  }[o.gradient] || 'linear-gradient(to right, ' + a + ', ' + z + ')';
+}
+
+// texto puro de um RTF (grosseiro: descarta grupos de destino, converte \par e escapes); texto sem RTF volta igual
+function rtfText(s) {
+  if (!/^\s*\{\\rtf/.test(s)) return s;
+  let out = '', depth = 0, skip = 0, i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '{') {
+      depth++;
+      if (!skip && /^\{\\(\*|fonttbl|colortbl|stylesheet|info|pict|generator)/.test(s.slice(i, i + 14))) skip = depth;
+      i++;
+    } else if (c === '}') {
+      if (skip === depth) skip = 0;
+      depth--;
+      i++;
+    } else if (c === '\\') {
+      const n = s[i + 1];
+      if (n === '\\' || n === '{' || n === '}') { if (!skip) out += n; i += 2; } else if (n === "'") {
+        if (!skip) out += String.fromCharCode(parseInt(s.slice(i + 2, i + 4), 16) || 63);
+        i += 4;
+      } else {
+        const m = /^\\([a-z]+)(-?\d+)? ?/i.exec(s.slice(i));
+        if (!m) { i += 2; continue; }
+        i += m[0].length;
+        if (skip) continue;
+        if (m[1] === 'par' || m[1] === 'line') out += '\n';
+        else if (m[1] === 'tab') out += '\t';
+        else if (m[1] === 'u' && m[2]) { const k = +m[2]; out += String.fromCharCode(k < 0 ? k + 65536 : k); i++; }
+      }
+    } else {
+      if (!skip && c !== '\n' && c !== '\r') out += c;
+      i++;
+    }
+  }
+  return out.trim();
+}
+
+// nome do papel que bate com a medida (em qualquer orientação), ou '' se personalizado
+function paperPreset(p) {
+  const a = Math.min(p.paperWidth, p.paperHeight), b = Math.max(p.paperWidth, p.paperHeight);
+  const k = PAPERS.find(x => Math.abs(x[1] - a) < 0.5 && Math.abs(x[2] - b) < 0.5);
+  return k ? k[0] : '';
+}
+
+function setOrientation(p, o) {
+  p.orientation = o;
+  if ((p.paperWidth > p.paperHeight) !== (o === 'Landscape') && p.paperWidth !== p.paperHeight) [p.paperWidth, p.paperHeight] = [p.paperHeight, p.paperWidth];
+}
+
+function setPaper(p, name) {
+  const k = PAPERS.find(x => x[0] === name);
+  if (!k) return;
+  p.paperWidth = k[1];
+  p.paperHeight = k[2];
+  setOrientation(p, p.orientation);
+}
+
+// todos os controles, filhos de GroupBox incluídos
+function ctlAll(list) {
+  const out = [];
+  (list || []).forEach(c => { out.push(c, ...ctlAll(c.children)); });
+  return out;
+}
+
+// { c, parent, list }: parent é o controle-pai (ou null na raiz) e list o array que contém c
+function ctlFind(p, name) {
+  const walk = (list, parent) => {
+    for (const c of list || []) {
+      if (c.name === name) return { c, parent, list };
+      const r = walk(c.children, c);
+      if (r) return r;
+    }
+    return null;
+  };
+  return walk(p.controls, null);
+}
+
+// classe do componente guardado em rawXml (<TfrxFDQuery ...>)
+function rawClass(o) {
+  const m = /<(Tfrx\w+)/.exec((o && o.rawXml) || '');
+  return m ? m[1] : 'Raw';
+}
+
+// prop do modelo -> atributos FR (extra) que ela substitui; nome terminado em "." é prefixo
+const EXTRA_KEYS = {
+  font: ['Font.'], 'font.name': ['Font.Name', 'Font.Charset'], 'font.size': ['Font.Height', 'Font.Size'], 'font.color': ['Font.Color'],
+  'font.bold': ['Font.Style'], 'font.italic': ['Font.Style'], 'font.underline': ['Font.Style'], 'font.strike': ['Font.Style'],
+  color: ['Color'], fill: ['Color', 'Fill.'], border: ['Frame.'], align: ['HAlign'], valign: ['VAlign'], stretch: ['StretchMode'],
+  dataset: ['DataSet', 'DataSetName'], field: ['DataField'], format: ['DisplayFormat.'], text: ['Text', 'Memo.'], url: ['Hyperlink.'], caption: ['Caption'],
+};
+
+// remove de item.extra o que a prop editada substitui; devolve quantas entradas saíram
+function dropExtra(item, prop) {
+  const keys = EXTRA_KEYS[prop] || EXTRA_KEYS[String(prop).split('.')[0]];
+  if (!keys || !item || !Array.isArray(item.extra)) return 0;
+  const n = item.extra.length;
+  item.extra = item.extra.filter(e => !keys.some(k => (k.endsWith('.') ? e[0].startsWith(k) : e[0] === k)));
+  if (!item.extra.length) delete item.extra;
+  return n - (item.extra ? item.extra.length : 0);
+}
+
+// foto rasa das props de um item (primitivos e um nível de objeto; listas ficam de fora)
+function propSnap(item) {
+  const out = {};
+  Object.keys(item).forEach(k => {
+    const v = item[k];
+    if (k === 'extra' || Array.isArray(v)) return;
+    if (v && typeof v === 'object') Object.keys(v).forEach(j => { if (!Array.isArray(v[j]) && typeof v[j] !== 'object') out[k + '.' + j] = v[j]; else if (v[j] && !Array.isArray(v[j])) out[k + '.' + j] = JSON.stringify(v[j]); });
+    else out[k] = v;
+  });
+  return out;
+}
+
+// compara com a foto anterior, chama dropExtra nas props que mudaram e devolve a foto nova
+function dropChanged(item, prev) {
+  let cur = propSnap(item);
+  if (prev) {
+    Object.keys(cur).forEach(k => { if (prev[k] !== cur[k]) dropExtra(item, k); });
+    cur = propSnap(item);
+  }
+  return cur;
+}
 
 function allNames(r) {
   const s = new Set();
-  r.page.bands.forEach(b => { s.add(b.name); b.objects.forEach(o => s.add(o.name)); });
+  r.pages.forEach(p => {
+    s.add(p.name);
+    p.bands.forEach(b => { s.add(b.name); b.objects.forEach(o => s.add(o.name)); });
+    ctlAll(p.controls).forEach(c => s.add(c.name));
+    (p.rawObjects || []).forEach(o => s.add(o.name));
+  });
+  (r.connections || []).forEach(c => s.add(c.name));
   return s;
 }
 
@@ -134,7 +296,7 @@ function uniqueName(r, prefix) {
 }
 
 function defaultFont() {
-  return { name: 'Arial', size: 10, bold: false, italic: false, color: '#000000' };
+  return { name: 'Arial', size: 10, bold: false, italic: false, underline: false, strike: false, color: '#000000' };
 }
 
 function defaultBorder(all) {
@@ -150,13 +312,13 @@ function makeObject(r, kind, left, top, text) {
     top,
     width: size[0],
     height: size[1],
-    text: kind === 'Memo' ? (text === undefined ? 'Texto' : text) : (kind === 'Barcode' ? (text === undefined ? '123456789' : text) : ''),
+    text: MEMO_KINDS.includes(kind) ? (text === undefined ? 'Texto' : text) : (kind === 'Rich' ? (text === undefined ? 'Texto rico' : text) : kind === 'Barcode' ? (text === undefined ? '123456789' : text) : ''),
     font: defaultFont(),
     align: 'Left',
     valign: 'Top',
     wordWrap: true,
     stretch: false,
-    fill: null,
+    fill: kind === 'Gradient' ? '#ffffff' : null,
     border: defaultBorder(false),
     format: null,
     highlight: null,
@@ -170,6 +332,33 @@ function makeObject(r, kind, left, top, text) {
     checkStyle: 'Check',
     barType: 'bcCode128B',
     showText: true,
+    rotation: 0,
+    lineSpacing: 0,
+    charSpacing: 0,
+    paragraphGap: 0,
+    allowHtml: false,
+    autoWidth: false,
+    shadow: 0,
+    gapX: null,
+    gapY: null,
+    url: null,
+    tagStr: '',
+    visible: true,
+    style: null,
+    hideZeros: false,
+    suppressRepeated: false,
+    clipped: true,
+    events: {},
+    arrowStart: false,
+    arrowEnd: false,
+    diagonal: false,
+    endColor: kind === 'Gradient' ? '#b4b9bf' : '#ffffff',
+    gradient: 'Horizontal',
+    image: null,
+    page: null,
+    rowFields: [],
+    columnFields: [],
+    cellFields: [],
   };
 }
 
@@ -183,16 +372,30 @@ function makeBand(r, kind) {
     child: null,
     startNewPage: false,
     stretch: false,
+    columns: 0,
+    columnWidth: 0,
+    columnGap: 0,
+    rowCount: 0,
+    filter: null,
+    allowSplit: false,
+    keepTogether: false,
+    keepHeader: false,
+    reprintOnNewPage: false,
+    printOnFirstPage: true,
+    printOnLastPage: true,
+    visible: true,
+    events: {},
     objects: [],
   };
 }
 
 // ordem canônica; faixa do mesmo tipo entra depois da última igual
-function insertBand(r, band) {
+function insertBand(r, band, p) {
+  const bands = (p || r.pages[0]).bands;
   const rank = BAND_ORDER.indexOf(band.kind);
   let at = 0;
-  r.page.bands.forEach((b, i) => { if (BAND_ORDER.indexOf(b.kind) <= rank) at = i + 1; });
-  r.page.bands.splice(at, 0, band);
+  bands.forEach((b, i) => { if (BAND_ORDER.indexOf(b.kind) <= rank) at = i + 1; });
+  bands.splice(at, 0, band);
 }
 
 function memo(r, left, top, width, text, extra) {
@@ -208,9 +411,9 @@ function newDefaultReport() {
     name: 'Clientes',
     variables: [],
     datasets: [{ name: 'Clientes', connection: 'Ado', sql: 'select id, nome, cidade from clientes', fields: ['id', 'nome', 'cidade'] }],
-    page: { paperWidth: 210, paperHeight: 297, margins: { left: 10, right: 10, top: 10, bottom: 10 }, bands: [] },
+    pages: [{ name: 'Page1', paperWidth: 210, paperHeight: 297, margins: { left: 10, right: 10, top: 10, bottom: 10 }, bands: [] }],
   };
-  const W = Math.round(contentWidth(r));
+  const W = Math.round(contentWidth(r.pages[0]));
   const add = (kind, build) => {
     const b = makeBand(r, kind);
     insertBand(r, b);
@@ -235,22 +438,88 @@ function newDefaultReport() {
   add('PageFooter', b => {
     b.objects.push(memo(r, 0, 4, W, 'Página [Page#]', { align: 'Right' }));
   });
-  return r;
+  return normalizeReport(r);
 }
 
 function newBlankReport() {
-  return {
+  return normalizeReport({
     name: 'Relatorio1',
     variables: [],
     datasets: [],
-    page: { paperWidth: 210, paperHeight: 297, margins: { left: 10, right: 10, top: 10, bottom: 10 }, bands: [] },
+    pages: [{ name: 'Page1', paperWidth: 210, paperHeight: 297, margins: { left: 10, right: 10, top: 10, bottom: 10 }, bands: [] }],
+  });
+}
+
+// nomes `:param` do SQL, na ordem e sem repetir; ignora texto entre aspas simples e o `::` do cast
+function sqlParams(sql) {
+  const out = [];
+  const s = String(sql == null ? '' : sql);
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === "'") {
+      i++;
+      while (i < s.length && !(s[i] === "'" && s[i + 1] !== "'")) i += s[i] === "'" ? 2 : 1;
+      i++;
+    } else if (c === ':' && s[i + 1] === ':') {
+      i += 2;
+    } else if (c === ':' && /[A-Za-z_]/.test(s[i + 1] || '')) {
+      let j = i + 1;
+      while (j < s.length && /[A-Za-z0-9_]/.test(s[j])) j++;
+      const n = s.slice(i + 1, j);
+      if (!out.includes(n)) out.push(n);
+      i = j;
+    } else i++;
+  }
+  return out;
+}
+
+// valor do WHERE: `:param` e número ficam como estão, o resto vira literal entre aspas simples
+function sqlValue(v) {
+  const t = String(v == null ? '' : v).trim();
+  if (/^:[A-Za-z_][A-Za-z0-9_]*$/.test(t) || /^-?\d+(\.\d+)?$/.test(t)) return t;
+  return "'" + t.replace(/'/g, "''") + "'";
+}
+
+// spec: { table, fields: [], where: [{field, op, value}], order: [{field, dir}] } -> SELECT
+function buildSql(spec) {
+  const sp = spec || {};
+  const table = String(sp.table || '').trim();
+  if (!table) return '';
+  const fields = (sp.fields || []).map(f => String(f).trim()).filter(Boolean);
+  const where = (sp.where || []).filter(w => w && String(w.field || '').trim()).map(w => {
+    const op = WHERE_OPS.includes(w.op) ? w.op : '=';
+    const val = op === 'IN'
+      ? '(' + String(w.value == null ? '' : w.value).split(',').map(x => x.trim()).filter(Boolean).map(sqlValue).join(', ') + ')'
+      : sqlValue(w.value);
+    return String(w.field).trim() + ' ' + op + ' ' + val;
+  });
+  const order = (sp.order || []).filter(o => o && String(o.field || '').trim()).map(o => String(o.field).trim() + (o.dir === 'DESC' ? ' DESC' : ' ASC'));
+  let q = 'SELECT ' + (fields.length ? fields.join(', ') : '*') + '\nFROM ' + table;
+  if (where.length) q += '\nWHERE ' + where.join('\n  AND ');
+  if (order.length) q += '\nORDER BY ' + order.join(', ');
+  return q;
+}
+
+// datasets que podem ser mestre de `d`: nem ele mesmo, nem quem o tem como mestre (direto ou indireto)
+function masterCandidates(r, d) {
+  const by = new Map(r.datasets.map(x => [x.name, x]));
+  const reaches = x => {
+    const seen = new Set();
+    for (let c = x; c && !seen.has(c.name); c = by.get(c.master)) {
+      if (c === d) return true;
+      seen.add(c.name);
+    }
+    return false;
   };
+  return r.datasets.filter(x => !reaches(x));
 }
 
 // valida e devolve o relatório com exatamente os campos do contrato (v2); `frame:true` antigo vira border com 4 lados
 function normalizeReport(raw) {
-  if (!raw || typeof raw !== 'object' || !raw.page || !Array.isArray(raw.page.bands) || !Array.isArray(raw.datasets)) {
-    throw new Error('O arquivo não é um relatório válido.');
+  const rawPages = raw && typeof raw === 'object' ? (Array.isArray(raw.pages) && raw.pages.length ? raw.pages : (raw.page ? [raw.page] : null)) : null;
+  if (!rawPages || rawPages.some(p => !p || !Array.isArray(p.bands)) || !Array.isArray(raw.datasets)) {
+    throw new Error(t('err.oArquivoNao'));
   }
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const str = (v, d) => (typeof v === 'string' ? v : d);
@@ -258,29 +527,75 @@ function normalizeReport(raw) {
   const optStr = v => (typeof v === 'string' ? v : null);
   const hex = (v, d) => (HEX_RE.test(v) ? v : d);
   const pick = (v, list, d) => (list.includes(v) ? v : d);
-  const p = raw.page;
-  const m = p.margins || {};
+  const optNe = v => (typeof v === 'string' && v ? v : null);
+  const nn = v => Math.max(0, num(v, 0));
+  const png = v => (typeof v === 'string' && PNG_RE.test(v) ? v : null);
+  const strList = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : []);
+  const normEvents = v => {
+    const out = {};
+    if (v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(k => { if (k.trim() && typeof v[k] === 'string' && v[k].trim()) out[k.trim()] = v[k].trim(); });
+    return out;
+  };
+  const normExtra = v => (Array.isArray(v) ? v.filter(x => Array.isArray(x) && x.length >= 2 && typeof x[0] === 'string').map(x => [x[0], String(x[1])]) : []);
+  // parte da cópia do objeto original e aplica o normalizado por cima: campo que o editor não conhece passa intacto
+  const unk = (src, out) => {
+    const r = Object.assign({}, src && typeof src === 'object' && !Array.isArray(src) ? src : {}, out);
+    const e = normExtra(r.extra);
+    if (e.length) r.extra = e; else delete r.extra;
+    return r;
+  };
+  const normCtl = c => {
+    if (!c || !CONTROL_KINDS_ALL.includes(c.kind)) throw new Error(t(t('err.tipoDeControle'), c && c.kind));
+    const k = c.kind, sz = CONTROL_SIZE[k];
+    const out = {
+      name: str(c.name, k + '1'),
+      kind: k,
+      left: nn(c.left),
+      top: nn(c.top),
+      width: num(c.width, sz[0]),
+      height: num(c.height, sz[1]),
+      caption: str(c.caption, ''),
+      text: str(c.text, ''),
+      modalResult: k === 'Button' || k === 'BitBtn' ? pick(c.modalResult, [0, 1, 2], 0) : 0,
+      items: k === 'ComboBox' && Array.isArray(c.items) ? c.items.filter(x => typeof x === 'string' && x !== '') : [],
+      checked: k === 'CheckBox' && !!c.checked,
+      events: normEvents(c.events),
+    };
+    if (k === 'Custom') out.class = str(c.class, '');
+    const r = unk(c, out);
+    if (Array.isArray(c.children) && c.children.length) r.children = c.children.map(normCtl); else delete r.children;
+    return r;
+  };
+  const normFont = f => unk(f, {
+    name: str(f.name, 'Arial'),
+    size: num(f.size, 10),
+    bold: !!f.bold,
+    italic: !!f.italic,
+    underline: !!f.underline,
+    strike: !!f.strike,
+    color: hex(f.color, '#000000'),
+  });
   const normBorder = (o, fontColor) => {
     const bd = o.border && typeof o.border === 'object' ? o.border : null;
     const ln = (bd && bd.lines) || {};
     const lines = bd
       ? { left: !!ln.left, right: !!ln.right, top: !!ln.top, bottom: !!ln.bottom }
       : { left: !!o.frame, right: !!o.frame, top: !!o.frame, bottom: !!o.frame };
-    return {
+    return unk(bd, {
       lines,
       width: Math.max(0.1, num(bd && bd.width, 1)),
       color: hex(bd && bd.color, fontColor),
       style: pick(bd && bd.style, BORDER_STYLES.map(s => s[0]), 'Solid'),
-    };
+    });
   };
   const normObj = o => {
     const f = o.font || {};
-    const kind = pick(o.kind, OBJ_KINDS, 'Memo');
+    const kind = pick(o.kind, OBJ_KINDS_ALL, 'Memo');
     const size = OBJ_SIZE[kind];
     const fontColor = hex(f.color, '#000000');
     const hl = o.highlight && typeof o.highlight === 'object' ? o.highlight : null;
     const fm = o.format && typeof o.format === 'object' && FORMAT_KINDS.includes(o.format.kind) ? o.format : null;
-    return {
+    const out = {
       name: str(o.name, 'Objeto1'),
       kind,
       left: num(o.left, 0),
@@ -288,13 +603,7 @@ function normalizeReport(raw) {
       width: num(o.width, size[0]),
       height: num(o.height, size[1]),
       text: str(o.text, ''),
-      font: {
-        name: str(f.name, 'Arial'),
-        size: num(f.size, 10),
-        bold: !!f.bold,
-        italic: !!f.italic,
-        color: fontColor,
-      },
+      font: normFont(f),
       align: pick(o.align, ALIGNS.map(a => a[0]), 'Left'),
       valign: pick(o.valign, VALIGNS.map(a => a[0]), 'Top'),
       wordWrap: bool(o.wordWrap, true),
@@ -302,8 +611,8 @@ function normalizeReport(raw) {
       fill: hex(o.fill, null),
       // Line e Shape sem border herdam a cor da fonte (cor do traço no formato antigo)
       border: normBorder(o, kind === 'Line' || kind === 'Shape' ? fontColor : '#000000'),
-      format: kind === 'Memo' && fm ? { kind: fm.kind, formatStr: str(fm.formatStr, '') } : null,
-      highlight: kind === 'Memo' && hl ? { condition: str(hl.condition, ''), fontColor: hex(hl.fontColor, '#ff0000'), fill: hex(hl.fill, null), bold: !!hl.bold } : null,
+      format: MEMO_KINDS.includes(kind) && fm ? unk(fm, { kind: fm.kind, formatStr: str(fm.formatStr, '') }) : null,
+      highlight: MEMO_KINDS.includes(kind) && hl ? unk(hl, { condition: str(hl.condition, ''), fontColor: hex(hl.fontColor, '#ff0000'), fill: hex(hl.fill, null), bold: !!hl.bold }) : null,
       shape: pick(o.shape, SHAPES.map(s => s[0]), 'Rectangle'),
       dataset: optStr(o.dataset),
       field: optStr(o.field),
@@ -314,24 +623,65 @@ function normalizeReport(raw) {
       checkStyle: pick(o.checkStyle, CHECK_STYLES.map(s => s[0]), 'Check'),
       barType: pick(o.barType, BAR_TYPES, 'bcCode128B'),
       showText: bool(o.showText, true),
+      rotation: ROTATIONS.includes(o.rotation) ? o.rotation : 0,
+      lineSpacing: nn(o.lineSpacing),
+      charSpacing: nn(o.charSpacing),
+      paragraphGap: nn(o.paragraphGap),
+      allowHtml: !!o.allowHtml,
+      autoWidth: !!o.autoWidth,
+      shadow: nn(o.shadow),
+      gapX: typeof o.gapX === 'number' && isFinite(o.gapX) ? o.gapX : null,
+      gapY: typeof o.gapY === 'number' && isFinite(o.gapY) ? o.gapY : null,
+      url: optNe(o.url),
+      tagStr: str(o.tagStr, ''),
+      visible: bool(o.visible, true),
+      style: optNe(o.style),
+      hideZeros: !!o.hideZeros,
+      suppressRepeated: !!o.suppressRepeated,
+      clipped: bool(o.clipped, true),
+      events: normEvents(o.events),
+      arrowStart: !!o.arrowStart,
+      arrowEnd: !!o.arrowEnd,
+      diagonal: !!o.diagonal,
+      endColor: o.endColor === undefined ? '#ffffff' : hex(o.endColor, null),
+      gradient: pick(o.gradient, GRADIENTS.map(g => g[0]), 'Horizontal'),
+      image: png(o.image),
+      page: optNe(o.page),
+      rowFields: strList(o.rowFields),
+      columnFields: strList(o.columnFields),
+      cellFields: strList(o.cellFields),
     };
+    if (kind === 'Raw') out.rawXml = str(o.rawXml, '');
+    const r = unk(o, out);
+    delete r.frame;
+    if (kind !== 'Raw') delete r.rawXml;
+    return r;
   };
-  return {
-    name: str(raw.name, 'Relatorio1'),
-    variables: (Array.isArray(raw.variables) ? raw.variables : []).map(v => ({ name: str(v && v.name, 'Var1'), value: str(v && v.value, '') })),
-    datasets: raw.datasets.map(d => ({
-      name: str(d.name, 'Query1'),
-      connection: pick(d.connection, CONNECTIONS.map(c => c[0]), 'Ado'),
-      sql: str(d.sql, ''),
-      fields: Array.isArray(d.fields) ? d.fields.map(String) : [],
-    })),
-    page: {
-      paperWidth: num(p.paperWidth, 210),
-      paperHeight: num(p.paperHeight, 297),
-      margins: { left: num(m.left, 10), right: num(m.right, 10), top: num(m.top, 10), bottom: num(m.bottom, 10) },
-      bands: p.bands.map(b => {
-        if (!BAND_ORDER.includes(b.kind)) throw new Error('Tipo de banda inválido: ' + b.kind);
-        return {
+  const pages = rawPages.map(p => {
+    const m = p.margins || {};
+    const pw = num(p.paperWidth, 210), ph = num(p.paperHeight, 297);
+    const dlg = p.kind === 'Dialog';
+    const out = {
+      name: str(p.name, ''),
+      kind: dlg ? 'Dialog' : 'Report',
+      caption: str(p.caption, ''),
+      width: dlg ? (num(p.width, 0) > 0 ? p.width : 300) : nn(p.width),
+      height: dlg ? (num(p.height, 0) > 0 ? p.height : 200) : nn(p.height),
+      controls: dlg && Array.isArray(p.controls) ? p.controls.map(normCtl) : [],
+      paperWidth: pw,
+      paperHeight: ph,
+      orientation: pick(p.orientation, ORIENTATIONS, pw > ph ? 'Landscape' : 'Portrait'),
+      margins: unk(m, { left: num(m.left, 10), right: num(m.right, 10), top: num(m.top, 10), bottom: num(m.bottom, 10) }),
+      columns: Math.round(nn(p.columns)),
+      columnWidth: nn(p.columnWidth),
+      printOnPreviousPage: !!p.printOnPreviousPage,
+      titleBeforeHeader: !!p.titleBeforeHeader,
+      mirrorMargins: !!p.mirrorMargins,
+      background: png(p.background),
+      events: normEvents(p.events),
+      bands: (Array.isArray(p.bands) ? p.bands : []).map(b => {
+        if (!BAND_ORDER.includes(b.kind)) throw new Error(t(t('err.tipoDeBanda'), b.kind));
+        return unk(b, {
           name: str(b.name, b.kind + '1'),
           kind: b.kind,
           height: num(b.height, BAND_H),
@@ -340,11 +690,81 @@ function normalizeReport(raw) {
           child: optStr(b.child),
           startNewPage: !!b.startNewPage,
           stretch: !!b.stretch,
+          columns: Math.round(nn(b.columns)),
+          columnWidth: nn(b.columnWidth),
+          columnGap: nn(b.columnGap),
+          rowCount: Math.round(nn(b.rowCount)),
+          filter: optNe(b.filter),
+          allowSplit: !!b.allowSplit,
+          keepTogether: !!b.keepTogether,
+          keepHeader: !!b.keepHeader,
+          reprintOnNewPage: !!b.reprintOnNewPage,
+          printOnFirstPage: bool(b.printOnFirstPage, true),
+          printOnLastPage: bool(b.printOnLastPage, true),
+          visible: bool(b.visible, true),
+          events: normEvents(b.events),
           objects: (Array.isArray(b.objects) ? b.objects : []).map(normObj),
-        };
+        });
       }),
-    },
-  };
+    };
+    if (Array.isArray(p.rawObjects) && p.rawObjects.length) out.rawObjects = p.rawObjects.map(x => normObj(Object.assign({}, x, { kind: 'Raw' })));
+    const r = unk(p, out);
+    if (!out.rawObjects) delete r.rawObjects;
+    return r;
+  });
+  // nome de página único entre páginas, bandas e objetos
+  const taken = new Set();
+  pages.forEach(p => { p.bands.forEach(b => { taken.add(b.name); b.objects.forEach(o => taken.add(o.name)); }); ctlAll(p.controls).forEach(c => taken.add(c.name)); (p.rawObjects || []).forEach(o => taken.add(o.name)); });
+  pages.forEach((p, i) => {
+    let n = p.name, k = i + 1;
+    while (!n || taken.has(n)) n = 'Page' + k++;
+    taken.add(n);
+    p.name = n;
+  });
+  const conns = (Array.isArray(raw.connections) ? raw.connections : []).filter(c => c && typeof c === 'object').map((c, i) => unk(c, {
+    name: str(c.name, 'Conn' + (i + 1)),
+    kind: pick(c.kind, CONNECTIONS.map(x => x[0]), 'Ado'),
+    databaseName: str(c.databaseName, ''),
+    loginPrompt: bool(c.loginPrompt, false),
+    params: strList(c.params),
+  }));
+  const dsets = raw.datasets.map(d => unk(d, {
+    name: str(d.name, 'Query1'),
+    connection: pick(d.connection, CONNECTIONS.map(c => c[0]), 'Ado'),
+    sql: str(d.sql, ''),
+    fields: Array.isArray(d.fields) ? d.fields.map(String) : [],
+    database: optNe(d.database),
+    params: (Array.isArray(d.params) ? d.params : []).filter(x => x && typeof x === 'object' && typeof x.name === 'string' && x.name.trim()).map(x => unk(x, {
+      name: x.name.trim(),
+      dataType: pick(x.dataType, PARAM_TYPES, 'ftString'),
+      expression: str(x.expression, ''),
+    })),
+    master: optNe(d.master),
+    sample: Array.isArray(d.sample) ? d.sample.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [],
+  }));
+  dsets.forEach(d => {
+    if (typeof d.component !== 'string' || !d.component) delete d.component;
+    if (d.database && !conns.some(c => c.name === d.database)) d.database = null;
+    if (d.master === d.name || (d.master && !dsets.some(x => x.name === d.master))) d.master = null;
+  });
+  const rep = unk(raw, {
+    name: str(raw.name, 'Relatorio1'),
+    variables: (Array.isArray(raw.variables) ? raw.variables : []).map(v => unk(v, { name: str(v && v.name, 'Var1'), value: str(v && v.value, '') })),
+    connections: conns,
+    datasets: dsets,
+    pages,
+    script: str(raw.script, ''),
+    description: str(raw.description, ''),
+    author: str(raw.author, ''),
+    styles: (Array.isArray(raw.styles) ? raw.styles : []).filter(x => x && typeof x === 'object').map((x, i) => unk(x, {
+      name: str(x.name, 'Style' + (i + 1)),
+      font: x.font && typeof x.font === 'object' ? normFont(x.font) : null,
+      border: x.border && typeof x.border === 'object' ? normBorder({ border: x.border }, '#000000') : null,
+      fill: hex(x.fill, null),
+    })),
+  });
+  delete rep.page;
+  return rep;
 }
 
 // monta o texto a inserir: modo 'text' (memo/código de barras, entre colchetes), 'expr' (condições, campos entre <>) ou 'group' (campo puro)
@@ -365,27 +785,1470 @@ function exprCaret(s) {
   return i >= 0 ? i + 1 : s.length;
 }
 
+function newPage(r, from) {
+  const m = from ? from.margins : { left: 10, right: 10, top: 10, bottom: 10 };
+  return {
+    name: uniqueName(r, 'Page'),
+    paperWidth: from ? from.paperWidth : 210,
+    paperHeight: from ? from.paperHeight : 297,
+    orientation: from ? from.orientation : 'Portrait',
+    margins: { left: m.left, right: m.right, top: m.top, bottom: m.bottom },
+    columns: 0,
+    columnWidth: 0,
+    printOnPreviousPage: false,
+    titleBeforeHeader: false,
+    mirrorMargins: false,
+    background: null,
+    events: {},
+    bands: [],
+    kind: 'Report',
+    caption: '',
+    width: 0,
+    height: 0,
+    controls: [],
+  };
+}
+
+// página de diálogo: formulário em px (padrão do FR 300x200) com controles no lugar das bandas
+function newDialogPage(r) {
+  const p = newPage(r, null);
+  p.name = uniqueName(r, 'Dialog');
+  Object.assign(p, { kind: 'Dialog', caption: p.name, width: 300, height: 200 });
+  return p;
+}
+
+function makeControl(r, kind, left, top) {
+  const name = uniqueName(r, kind);
+  const sz = CONTROL_SIZE[kind];
+  return {
+    name, kind, left, top, width: sz[0], height: sz[1],
+    caption: CAPTION_KINDS.includes(kind) ? name : '',
+    text: '', modalResult: 0, items: [], checked: false, events: {},
+  };
+}
+
+// posição dentro do formulário, na grade
+function placeControl(c, p, left, top) {
+  c.left = Math.max(0, Math.min(snap(left), Math.max(0, p.width - c.width)));
+  c.top = Math.max(0, Math.min(snap(top), Math.max(0, p.height - c.height)));
+}
+
+// s = {l, t, r, b} iniciais; hnd = combinação de n/s/e/w
+function resizeControl(c, p, hnd, s, dx, dy) {
+  let l = s.l, t = s.t, r = s.r, b = s.b;
+  if (hnd.includes('w')) l = Math.max(0, snap(s.l + dx));
+  if (hnd.includes('e')) r = Math.min(p.width, snap(s.r + dx));
+  if (hnd.includes('n')) t = Math.max(0, snap(s.t + dy));
+  if (hnd.includes('s')) b = Math.min(p.height, snap(s.b + dy));
+  if (r - l < GRID) { if (hnd.includes('w')) l = r - GRID; else r = l + GRID; }
+  if (b - t < GRID) { if (hnd.includes('n')) t = b - GRID; else b = t + GRID; }
+  Object.assign(c, { left: l, top: t, width: r - l, height: b - t });
+}
+
+function procIndex(script, name) {
+  const m = NAME_RE.test(name) ? new RegExp('^[ \\t]*procedure[ \\t]+' + name + '[ \\t]*[(;]', 'im').exec(script) : null;
+  return m ? m.index : -1;
+}
+
+// script: procedure do evento. Cria antes do begin principal se faltar e devolve a posição do cursor dentro dela.
+function insertProcedure(script, name) {
+  let s = script || DEFAULT_SCRIPT;
+  let at = procIndex(s, name);
+  if (at < 0) {
+    if (!/^[ \t]*begin\b/im.test(s)) s = (s.trim() ? s.trimEnd() + '\n\n' : '') + DEFAULT_SCRIPT;
+    const end = s.search(/end\.\s*$/i);
+    const mains = [...s.matchAll(/^[ \t]*begin\b/gim)].filter(m => end < 0 || m.index < end);
+    const main = mains.length ? mains[mains.length - 1].index : s.length;
+    s = s.slice(0, main) + 'procedure ' + name + '(Sender: TfrxComponent);\nbegin\n\nend;\n\n' + s.slice(main);
+    at = main;
+  }
+  const nl = s.indexOf('\n', at + s.slice(at).search(/\bbegin\b/i));
+  return { script: s, offset: nl < 0 ? s.length : nl + 1 };
+}
+
+// realce leve de PascalScript: palavras-chave e comentários; strings só para não colorir o que há dentro
+const PAS_RE = /(\/\/[^\n]*|\{[^}]*\}|\(\*[\s\S]*?\*\))|('(?:[^'\n]|'')*')|\b(begin|end|procedure|function|var|const|if|then|else|for|to|downto|do|while|repeat|until|case|of|try|except|finally|and|or|not|true|false|nil)\b/gi;
+function highlightPas(src) {
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let out = '', at = 0, m;
+  PAS_RE.lastIndex = 0;
+  while ((m = PAS_RE.exec(src))) {
+    out += esc(src.slice(at, m.index));
+    out += m[1] ? '<span class="tk-c">' + esc(m[0]) + '</span>' : m[3] ? '<span class="tk-k">' + esc(m[0]) + '</span>' : esc(m[0]);
+    at = m.index + m[0].length;
+  }
+  return out + esc(src.slice(at));
+}
+
+// alinha à caixa envolvente da seleção: left/center/right/top/middle/bottom
+function alignObjs(objs, mode) {
+  if (objs.length < 2) return;
+  const minL = Math.min(...objs.map(o => o.left)), maxR = Math.max(...objs.map(o => o.left + o.width));
+  const minT = Math.min(...objs.map(o => o.top)), maxB = Math.max(...objs.map(o => o.top + o.height));
+  objs.forEach(o => {
+    if (mode === 'left') o.left = minL;
+    else if (mode === 'right') o.left = maxR - o.width;
+    else if (mode === 'center') o.left = (minL + maxR) / 2 - o.width / 2;
+    else if (mode === 'top') o.top = minT;
+    else if (mode === 'bottom') o.top = maxB - o.height;
+    else if (mode === 'middle') o.top = (minT + maxB) / 2 - o.height / 2;
+    o.left = round5(o.left);
+    o.top = round5(o.top);
+  });
+}
+
+// espaça igualmente (axis 'h' ou 'v'); o primeiro e o último, por posição, ficam onde estão
+function distributeObjs(objs, axis) {
+  if (objs.length < 3) return;
+  const pos = axis === 'h' ? 'left' : 'top', size = axis === 'h' ? 'width' : 'height';
+  const s = objs.slice().sort((a, b) => a[pos] - b[pos]);
+  const first = s[0], last = s[s.length - 1];
+  const gap = (last[pos] - first[pos] - s.slice(0, -1).reduce((t, o) => t + o[size], 0)) / (s.length - 1);
+  let at = first[pos];
+  s.forEach(o => { o[pos] = round5(at); at += o[size] + gap; });
+}
+
+// iguala 'width' ou 'height' ao do primeiro da lista
+function sameSize(objs, dim) {
+  objs.forEach(o => { o[dim] = objs[0][dim]; });
+}
+
+// move os `picked` para o fim (frente) ou o início (trás) de `arr`, mantendo a ordem relativa
+function zOrder(arr, picked, front) {
+  const keep = arr.filter(o => !picked.includes(o));
+  const mine = arr.filter(o => picked.includes(o));
+  arr.splice(0, arr.length, ...(front ? keep.concat(mine) : mine.concat(keep)));
+}
+
+// cola cópias de `objs` na banda, deslocadas de `d`, com nomes únicos no relatório
+function pasteObjs(r, band, objs, d) {
+  return objs.map(src => {
+    const o = JSON.parse(JSON.stringify(src));
+    o.name = uniqueName(r, o.kind);
+    o.left = round5(o.left + d);
+    o.top = round5(o.top + d);
+    band.objects.push(o);
+    return o;
+  });
+}
+
 function serialize(r, pretty) {
   return JSON.stringify(normalizeReport(r), null, pretty ? 2 : 0);
+}
+
+// ---------- dados de exemplo ----------
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const GEN_FIRST = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabriela', 'Hugo', 'Isabela', 'João', 'Karina', 'Lucas', 'Marina', 'Nelson', 'Olívia', 'Paulo', 'Renata', 'Sérgio', 'Tânia', 'Vitor'];
+const GEN_LAST = ['Silva', 'Souza', 'Oliveira', 'Santos', 'Lima', 'Pereira', 'Ferreira', 'Costa', 'Rodrigues', 'Almeida', 'Nascimento', 'Carvalho', 'Gomes', 'Martins', 'Rocha'];
+const GEN_CITY = ['São Paulo', 'Curitiba', 'Recife', 'Porto Alegre', 'Belo Horizonte', 'Salvador'];
+const GEN_UF = ['SP', 'PR', 'PE', 'RS', 'MG', 'BA'];
+const GEN_CAT = ['Alimentos', 'Bebidas', 'Limpeza', 'Higiene', 'Padaria'];
+const GEN_STATUS = ['Ativo', 'Pendente', 'Concluído', 'Cancelado'];
+const GEN_PROD = ['Arroz 5kg', 'Feijão 1kg', 'Café 500g', 'Leite integral', 'Sabão em pó', 'Detergente', 'Pão de forma', 'Açúcar 1kg', 'Macarrão', 'Óleo de soja'];
+const GEN_STREET = ['das Flores', 'Paulista', 'XV de Novembro', 'Sete de Setembro', 'da Liberdade'];
+const pad2 = n => String(n).padStart(2, '0');
+
+// chave do objeto ignorando maiúsculas; undefined se não existe
+function findKey(o, name) {
+  if (!o || typeof o !== 'object') return undefined;
+  if (name in o) return name;
+  const l = String(name).toLowerCase();
+  return Object.keys(o).find(k => k.toLowerCase() === l);
+}
+
+function rowGet(row, f) {
+  const k = findKey(row, f);
+  return k === undefined ? undefined : row[k];
+}
+
+// delimitador do CSV: o mais frequente entre , ; e tab na primeira linha
+function csvDelim(text) {
+  const first = text.split(/\r?\n/)[0];
+  return [',', ';', '\t'].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+function csvRows(text, delim) {
+  const rows = [];
+  let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === delim) { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = ''; rows.push(row); row = [];
+    } else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+
+// célula do CSV: número e booleano viram tipos de verdade (vírgula decimal só quando o delimitador não é vírgula)
+function csvValue(s, delim) {
+  const t = s.trim();
+  if (/^-?(0|[1-9]\d*)(\.\d+)?$/.test(t)) return Number(t);
+  if (delim !== ',' && /^-?(0|[1-9]\d*),\d+$/.test(t)) return Number(t.replace(',', '.'));
+  if (/^(true|false)$/i.test(t)) return t.toLowerCase() === 'true';
+  return t;
+}
+
+// texto da aba Dados -> { rows, error }; começa com `[` é JSON (array de objetos), senão CSV com cabeçalho
+function parseSample(text) {
+  const t = String(text == null ? '' : text).trim();
+  if (!t) return { rows: [], error: '' };
+  if (t[0] === '[') {
+    let v;
+    try { v = JSON.parse(t); } catch (e) { return { rows: [], error: tx(tx('err.jsonInvalido0'), e.message) }; }
+    if (!v.every(x => x && typeof x === 'object' && !Array.isArray(x))) return { rows: [], error: tx('err.cadaItemDo') };
+    return { rows: v, error: '' };
+  }
+  const delim = csvDelim(t);
+  const cells = csvRows(t, delim);
+  const head = cells[0].map(s => s.trim());
+  if (head.some(s => !s)) return { rows: [], error: tx('err.oCabecalhoDo') };
+  const rows = cells.slice(1).map(c => {
+    const o = {};
+    head.forEach((k, i) => { o[k] = csvValue(c[i] == null ? '' : c[i], delim); });
+    return o;
+  });
+  return { rows, error: '' };
+}
+
+// uma linha por objeto, para o textarea
+function sampleText(rows) {
+  return rows && rows.length ? '[\n' + rows.map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n]' : '';
+}
+
+// tipo plausível do campo pelo nome (e pelos valores, se houver): id, date, money, int, bool ou text
+function fieldKind(name, rows) {
+  const n = String(name);
+  if (/^id$|^id_|_id$|^cod|^c[oó]digo|^seq/i.test(n)) return 'id';
+  if (/data|^dt_?|date|nasc|vencimento|emiss|_em$|_at$/i.test(n)) return 'date';
+  if (/valor|pre[cç]o|total|saldo|sal[aá]rio|custo|price|amount|desconto|receita|despesa|vlr|comiss|juros|multa/i.test(n)) return 'money';
+  if (/^qt|quant|^num|n[uú]mero|idade|estoque|itens|count|^ano$|dias|parcela/i.test(n)) return 'int';
+  if (/^ativo|^is_|^has_|pago|bloqueado|^flag/i.test(n)) return 'bool';
+  const vals = (rows || []).map(r => rowGet(r, n)).filter(v => v !== undefined && v !== null && v !== '');
+  if (vals.length && vals.every(v => typeof v === 'number')) return vals.every(Number.isInteger) ? 'int' : 'money';
+  return 'text';
+}
+
+function genValue(f, i, rnd) {
+  const kind = fieldKind(f), blk = Math.floor(i / 5), pick = (a, k) => a[k % a.length];
+  if (kind === 'id') return i + 1;
+  if (kind === 'date') {
+    const d = /nasc/i.test(f) ? new Date(Date.UTC(1975 + (i % 25), i % 12, 1 + i)) : new Date(Date.UTC(2025, 0, 5 + i * 9));
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  if (kind === 'money') return Math.round((10 + rnd() * 4990) * 100) / 100;
+  if (kind === 'int') return /idade/i.test(f) ? 18 + Math.floor(rnd() * 50) : 1 + Math.floor(rnd() * 20);
+  if (kind === 'bool') return i % 3 !== 0;
+  if (/nome|name|cliente|fornecedor|vendedor|funcion/i.test(f)) return pick(GEN_FIRST, i * 3 + 1) + ' ' + pick(GEN_LAST, i * 7 + 2);
+  if (/cidade|city|munic/i.test(f)) return pick(GEN_CITY, blk);
+  if (/^uf$|estado/i.test(f)) return pick(GEN_UF, blk);
+  if (/categoria|grupo|tipo|setor|depto|departamento/i.test(f)) return pick(GEN_CAT, blk);
+  if (/status|situa/i.test(f)) return pick(GEN_STATUS, blk);
+  if (/mail/i.test(f)) return (pick(GEN_FIRST, i * 3 + 1) + '.' + pick(GEN_LAST, i * 7 + 2)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') + '@exemplo.com.br';
+  if (/fone|celular|^tel/i.test(f)) return '(11) 9' + String(1000 + Math.floor(rnd() * 9000)) + '-' + String(1000 + Math.floor(rnd() * 9000));
+  if (/cnpj/i.test(f)) return String(10 + (i % 90)) + '.' + String(100 + Math.floor(rnd() * 900)) + '.' + String(100 + Math.floor(rnd() * 900)) + '/0001-' + pad2(i % 100);
+  if (/cpf/i.test(f)) return String(100 + Math.floor(rnd() * 900)) + '.' + String(100 + Math.floor(rnd() * 900)) + '.' + String(100 + Math.floor(rnd() * 900)) + '-' + pad2(i % 100);
+  if (/produto|descri|item|servi[cç]o/i.test(f)) return pick(GEN_PROD, i * 3);
+  if (/endere|rua|logradouro/i.test(f)) return 'Rua ' + pick(GEN_STREET, i) + ', ' + (10 + i * 13);
+  return f.charAt(0).toUpperCase() + f.slice(1) + ' ' + (i + 1);
+}
+
+// n linhas falsas (determinísticas) a partir dos nomes dos campos
+function genSample(fields, n) {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const rows = [];
+  for (let i = 0; i < (n || 20); i++) {
+    const o = {};
+    fields.forEach(f => { o[f] = genValue(f, i, rnd); });
+    rows.push(o);
+  }
+  return rows;
+}
+
+// ---------- prévia: formatação e expressões ----------
+function toNumber(v) {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'boolean' || v == null || String(v).trim() === '') return NaN;
+  return Number(String(v).trim().replace(',', '.'));
+}
+
+function toDate(v) {
+  if (v instanceof Date) return v;
+  const s = String(v == null ? '' : v).trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+  if (m) return new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+  return m ? new Date(+m[3], m[2] - 1, +m[1]) : null;
+}
+
+// 1.234,50
+function fmtNum(x, dec) {
+  const t = x.toFixed(dec).split('.');
+  return (x < 0 && +x.toFixed(dec) !== 0 ? '-' : '') + t[0].replace('-', '').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (t[1] ? ',' + t[1] : '');
+}
+
+// máscara Delphi: yyyy yy mmmm mmm mm m dd d hh nn ss e texto entre aspas
+function fmtDate(d, fmt) {
+  return fmt.replace(/"[^"]*"|yyyy|yy|mmmm|mmm|mm|m|dd|d|hh|nn|ss|[\s\S]/gi, t => {
+    switch (t.toLowerCase()) {
+      case 'yyyy': return String(d.getFullYear());
+      case 'yy': return pad2(d.getFullYear() % 100);
+      case 'mmmm': return MESES[d.getMonth()];
+      case 'mmm': return MESES[d.getMonth()].slice(0, 3);
+      case 'mm': return pad2(d.getMonth() + 1);
+      case 'm': return String(d.getMonth() + 1);
+      case 'dd': return pad2(d.getDate());
+      case 'd': return String(d.getDate());
+      case 'hh': return pad2(d.getHours());
+      case 'nn': return pad2(d.getMinutes());
+      case 'ss': return pad2(d.getSeconds());
+      default: return t[0] === '"' ? t.slice(1, -1) : t;
+    }
+  });
+}
+
+// aplica o display_format do memo (Numeric %2.2n/%2.2m/%2.2f/%g, DateTime, Boolean "Não,Sim", Text)
+function formatValue(v, fm) {
+  if (v == null || v === '') return '';
+  if (!fm) return String(v);
+  if (fm.kind === 'Numeric') {
+    const x = toNumber(v);
+    if (!isFinite(x)) return String(v);
+    const m = /%(\d*)\.?(\d*)([nmfg])/i.exec(fm.formatStr);
+    if (!m) return String(x);
+    const dec = m[2] === '' ? 2 : +m[2], k = m[3].toLowerCase();
+    const body = k === 'g' ? String(x) : k === 'f' ? x.toFixed(dec).replace('.', ',') : (k === 'm' ? 'R$ ' : '') + fmtNum(x, dec);
+    return fm.formatStr.replace(/%\d*\.?\d*[nmfg]/i, () => body).replace(/%%/g, '%');
+  }
+  if (fm.kind === 'DateTime') {
+    const d = toDate(v);
+    return d ? fmtDate(d, fm.formatStr) : String(v);
+  }
+  if (fm.kind === 'Boolean') {
+    const p = fm.formatStr.split(',');
+    const on = v === true || /^(true|1|sim|s|y|yes)$/i.test(String(v));
+    return p.length > 1 ? p[on ? 1 : 0] : String(v);
+  }
+  return String(v);
+}
+
+const FIELD_RE = /^<?\s*([A-Za-z_]\w*)\."([^"]+)"\s*>?$/;
+const AGG_RE = /^(SUM|COUNT|AVG|MIN|MAX)\s*\((.*)\)$/i;
+const TOTAL_MARK = '\u0001TP\u0001';
+const MAX_PAGES = 500;
+
+function findDs(r, name) {
+  return r.datasets.find(d => d.name === name) || r.datasets.find(d => d.name.toLowerCase() === String(name).toLowerCase());
+}
+
+function sampleRows(r, name) {
+  const d = findDs(r, name);
+  return d && Array.isArray(d.sample) ? d.sample : [];
+}
+
+// linhas do detalhe para o registro mestre: filtra pelos params cuja expressão cita o mestre; sem ligação, devolve tudo
+function detailRows(r, det, masterName, mrow) {
+  const rows = sampleRows(r, det), d = findDs(r, det);
+  if (!d || !rows.length) return rows;
+  const has = n => rows.some(x => findKey(x, n) !== undefined);
+  const links = [];
+  d.params.forEach(p => {
+    const m = /<\s*([A-Za-z_]\w*)\."([^"]+)"\s*>/.exec(p.expression);
+    if (!m || m[1].toLowerCase() !== String(masterName).toLowerCase()) return;
+    const f = has(p.name) ? p.name : has(m[2]) ? m[2] : null;
+    if (f) links.push([f, m[2]]);
+  });
+  return links.length ? rows.filter(x => links.every(l => String(rowGet(x, l[0])) === String(rowGet(mrow, l[1])))) : rows;
+}
+
+function fieldValue(ctx, r, ds, f) {
+  const k = findKey(ctx.cur, ds);
+  if (k !== undefined) return rowGet(ctx.cur[k], f);
+  return findDs(r, ds) ? '' : undefined;
+}
+
+function aggregate(fn, arg, ctx, st) {
+  const m = FIELD_RE.exec(arg);
+  const ds = m ? m[1] : ctx.master;
+  if (!ds) return undefined;
+  const k = findKey(ctx.scope, ds);
+  const rows = k !== undefined ? ctx.scope[k] : sampleRows(st.report, ds);
+  if (fn === 'COUNT') return rows.length;
+  if (!m) return undefined;
+  const xs = rows.map(x => toNumber(rowGet(x, m[2]))).filter(isFinite);
+  const sum = xs.reduce((a, b) => a + b, 0);
+  if (fn === 'SUM') return sum;
+  if (fn === 'AVG') return xs.length ? sum / xs.length : 0;
+  return xs.length ? Math[fn === 'MIN' ? 'min' : 'max'](...xs) : 0;
+}
+
+// valor de um token FR (sem os colchetes); undefined = não reconhecido, o texto fica cru
+function evalToken(tok, ctx, st) {
+  const t = tok.trim(), low = t.toLowerCase();
+  if (low === 'page#') return st.page;
+  if (low === 'totalpages#') return TOTAL_MARK;
+  if (low === 'date') return fmtDate(st.now, 'dd/mm/yyyy');
+  if (low === 'time') return fmtDate(st.now, 'hh:nn:ss');
+  if (low === 'line#') return ctx.line == null ? '' : ctx.line;
+  let m = FIELD_RE.exec(t);
+  if (m) return fieldValue(ctx, st.report, m[1], m[2]);
+  m = AGG_RE.exec(t);
+  if (m) return aggregate(m[1].toUpperCase(), m[2].trim(), ctx, st);
+  const v = st.report.variables.find(x => x.name === t);
+  if (!v) return undefined;
+  const s = v.value.trim(), q = /^'(.*)'$/.exec(s);
+  return q ? q[1] : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : s;
+}
+
+function evalText(text, ctx, st, fm) {
+  return String(text).replace(/\[([^\[\]]+)\]/g, (all, tok) => {
+    const v = evalToken(tok, ctx, st);
+    if (v === undefined) return all;
+    if (fm) return formatValue(v, fm);
+    return typeof v === 'number' ? String(Math.round(v * 100) / 100) : v == null ? '' : String(v);
+  });
+}
+
+function evalCond(cond, ctx, st) {
+  const t = String(cond || '').trim().replace(/^\[|\]$/g, '');
+  const m = FIELD_RE.exec(t);
+  return m ? fieldValue(ctx, st.report, m[1], m[2]) : evalText(cond || '', ctx, st);
+}
+
+const FLOW_KINDS = ['Header', 'GroupHeader', 'MasterData', 'DetailHeader', 'DetailData', 'DetailFooter', 'GroupFooter', 'Footer'];
+
+// executa a página `pageIndex` com os `sample` dos datasets -> [página], cada página = [{left, top, width, height, text, kind, band, obj}] em px (origem no canto do papel)
+function runReport(report, pageIndex, opts) {
+  const pd = report.pages[pageIndex || 0];
+  if (!pd || pd.kind === 'Dialog') return [];
+  const st = { report, now: (opts && opts.now) || new Date(), page: 0, stop: false };
+  const H = pd.paperHeight * PX_PER_MM, ml = pd.margins.left * PX_PER_MM, mt = pd.margins.top * PX_PER_MM, mb = pd.margins.bottom * PX_PER_MM;
+  const live = b => !!b && b.visible && b.objects.some(o => o.visible);
+  const bands = pd.bands.filter(live);
+  const one = k => bands.find(b => b.kind === k);
+  const childOf = b => (b.child ? pd.bands.find(x => x.kind === 'Child' && x.name === b.child) : null);
+  const chain = b => { const out = [b]; for (let c = childOf(b); c && live(c) && out.length < 10 && !out.includes(c); c = childOf(c)) out.push(c); return out; };
+  const title = one('ReportTitle'), ph = one('PageHeader'), pf = one('PageFooter'), sum = one('ReportSummary');
+  const fh = pf ? pf.height : 0, limit = H - mb - fh;
+  const pages = [], reprint = [];
+  let items = null, y = 0, used = false, last = { cur: {}, scope: {}, master: null, line: null };
+  const put = (b, ctx, top) => b.objects.forEach(o => {
+    if (!o.visible) return;
+    let text = '';
+    if (o.kind === 'Memo' || o.kind === 'SysMemo' || o.kind === 'Barcode') {
+      text = evalText(o.text, ctx, st, o.format);
+      if (o.hideZeros && /^\s*0([.,]0+)?\s*$/.test(text)) text = '';
+    }
+    items.push({ left: ml + o.left, top: top + o.top, width: o.width, height: o.height, text, kind: o.kind, band: b.kind, obj: o });
+  });
+  const place = (b, ctx) => chain(b).forEach(x => { put(x, ctx, y); y += x.height; });
+  const closePage = () => { if (pf) put(pf, last, H - mb - fh); };
+  const startPage = () => {
+    if (pages.length >= MAX_PAGES) { st.stop = true; return; }
+    items = [];
+    pages.push(items);
+    st.page = pages.length;
+    y = mt;
+    const head = () => { if (ph) place(ph, last); };
+    const ttl = () => { if (st.page === 1 && title) place(title, last); };
+    if (pd.titleBeforeHeader) { ttl(); head(); } else { head(); ttl(); }
+    reprint.forEach(x => place(x.band, x.ctx));
+    used = false;
+  };
+  const emit = (b, ctx) => {
+    if (st.stop || !live(b)) return;
+    const need = chain(b).reduce((a, x) => a + x.height, 0);
+    if (used && (b.startNewPage || y + need > limit)) { closePage(); startPage(); if (st.stop) return; }
+    place(b, ctx);
+    used = true;
+    last = ctx;
+    if (b.reprintOnNewPage) reprint.push({ band: b, ctx });
+  };
+  const drop = b => { const i = reprint.findIndex(x => x.band === b); if (i >= 0) reprint.splice(i, 1); };
+  const gscope = {};
+  startPage();
+  const segment = (lead, mb0, trail) => {
+    const heads = lead.filter(x => x.kind === 'Header'), gh = lead.filter(x => x.kind === 'GroupHeader');
+    const gf = trail.filter(x => x.kind === 'GroupFooter'), foots = trail.filter(x => x.kind === 'Footer');
+    const ds = mb0.dataset;
+    const rows = ds ? sampleRows(report, ds) : [{}];
+    if (!rows.length) return;
+    const seg = ds ? { [ds]: rows } : {};
+    const cur = row => (ds ? { [ds]: row } : {});
+    const ctx = (c, sc, line) => ({ cur: c, scope: sc, master: ds, line });
+    const grp = gh.map(() => []);
+    let prev = [];
+    const closeFrom = (lvl, row) => {
+      for (let k = gh.length - 1; k >= lvl; k--) {
+        const f = gf[gh.length - 1 - k];
+        if (f) emit(f, ctx(cur(row), Object.assign({}, seg, ds ? { [ds]: grp[k] } : {}), null));
+        drop(gh[k]);
+        grp[k] = [];
+      }
+    };
+    heads.forEach(x => emit(x, ctx(cur(rows[0]), seg, 0)));
+    for (let r = 0; r < rows.length && !st.stop; r++) {
+      const row = rows[r];
+      const vals = gh.map(g => String(evalCond(g.condition, ctx(cur(row), seg, r + 1), st) == null ? '' : evalCond(g.condition, ctx(cur(row), seg, r + 1), st)));
+      const ch = r === 0 ? 0 : vals.findIndex((v, k) => v !== prev[k]);
+      if (r > 0 && ch >= 0) closeFrom(ch, rows[r - 1]);
+      if (r === 0 || ch >= 0) for (let k = ch; k < gh.length; k++) { grp[k] = []; emit(gh[k], ctx(cur(row), ds ? { [ds]: [row] } : {}, r + 1)); }
+      prev = vals;
+      grp.forEach(g => g.push(row));
+      emit(mb0, ctx(cur(row), ds ? { [ds]: [row] } : {}, r + 1));
+      trail.forEach((db, k) => {
+        if (db.kind !== 'DetailData' || !db.dataset) return;
+        const dh = trail.slice(0, k).reverse().find(x => x.kind === 'DetailHeader'), df = trail.slice(k + 1).find(x => x.kind === 'DetailFooter');
+        const dr = detailRows(report, db.dataset, ds, row);
+        if (!dr.length) return;
+        const sc = Object.assign({}, ds ? { [ds]: [row] } : {}, { [db.dataset]: dr });
+        seg[db.dataset] = (seg[db.dataset] || []).concat(dr);
+        const cd = i => Object.assign({}, cur(row), { [db.dataset]: dr[i] });
+        if (dh) emit(dh, ctx(cd(0), sc, 0));
+        dr.forEach((x, j) => emit(db, ctx(cd(j), sc, j + 1)));
+        if (df) emit(df, ctx(cd(dr.length - 1), sc, dr.length));
+      });
+    }
+    closeFrom(0, rows[rows.length - 1]);
+    foots.forEach(x => emit(x, ctx(cur(rows[rows.length - 1]), seg, null)));
+    heads.forEach(drop);
+    Object.keys(seg).forEach(k => { gscope[k] = (gscope[k] || []).concat(seg[k]); });
+  };
+  let lead = [];
+  const flow = bands.filter(b => FLOW_KINDS.includes(b.kind));
+  for (let i = 0; i < flow.length; i++) {
+    const b = flow[i];
+    if (b.kind === 'Header' || b.kind === 'GroupHeader') lead.push(b);
+    else if (b.kind === 'MasterData') {
+      const trail = [];
+      while (i + 1 < flow.length && !['Header', 'GroupHeader', 'MasterData'].includes(flow[i + 1].kind)) trail.push(flow[++i]);
+      segment(lead, b, trail);
+      lead = [];
+    }
+  }
+  if (sum) emit(sum, Object.assign({}, last, { scope: gscope, line: null }));
+  closePage();
+  pages.forEach(p => p.forEach(it => { if (it.text.includes(TOTAL_MARK)) it.text = it.text.split(TOTAL_MARK).join(String(pages.length)); }));
+  return pages;
+}
+
+// ---------- assistente de novo relatório ----------
+function prettify(f) {
+  const s = String(f).replace(/_/g, ' ').trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// spec: { dataset, fields: [], groupBy, layout: 'list'|'form', paper, orientation, title } -> página nova (não mexe no relatório)
+function wizardPage(spec, report) {
+  const ds = report.datasets.find(d => d.name === spec.dataset);
+  if (!ds) throw new Error(t(t('err.datasetNaoEncontrado'), spec.dataset));
+  const fields = (spec.fields || []).map(String);
+  const group = fields.includes(spec.groupBy) ? spec.groupBy : '';
+  const tmp = { datasets: report.datasets, connections: report.connections || [], pages: report.pages.slice() };
+  const page = newPage(tmp, null);
+  tmp.pages.push(page);
+  setPaper(page, spec.paper || 'A4');
+  setOrientation(page, spec.orientation === 'Landscape' ? 'Landscape' : 'Portrait');
+  const W = Math.round(contentWidth(page));
+  const kinds = fields.map(f => fieldKind(f, ds.sample));
+  const num = i => kinds[i] === 'money' || kinds[i] === 'int';
+  const fmtOf = i => (kinds[i] === 'money' ? { kind: 'Numeric', formatStr: '%2.2n' } : kinds[i] === 'date' ? { kind: 'DateTime', formatStr: 'dd/mm/yyyy' } : null);
+  const ref = f => ds.name + '."' + f + '"';
+  const add = (kind, build) => {
+    const b = makeBand(tmp, kind);
+    insertBand(tmp, b, page);
+    if (kind === 'MasterData') b.dataset = ds.name;
+    build(b);
+  };
+  const line = side => Object.assign(defaultBorder(false), { lines: { left: false, right: false, top: side === 'top', bottom: side === 'bottom' } });
+  const weight = { id: 0.5, int: 0.6, money: 1, date: 0.8, bool: 0.5, text: 2 };
+  const tot = kinds.reduce((a, k) => a + weight[k], 0) || 1;
+  let acc = 0;
+  const cols = kinds.map((k, i) => {
+    const left = acc, width = i === kinds.length - 1 ? W - acc : Math.floor(W * weight[k] / tot);
+    acc += width;
+    return { left, width };
+  });
+  const lw = Math.round(W * 0.28);
+  add('ReportTitle', b => {
+    const o = memo(tmp, 0, 4, W, spec.title || prettify(ds.name), { align: 'Center', font: { size: 16, bold: true } });
+    o.height = 28.34646;
+    b.objects.push(o);
+  });
+  if (spec.layout !== 'form') {
+    add('PageHeader', b => fields.forEach((f, i) => b.objects.push(memo(tmp, cols[i].left, 2, cols[i].width, prettify(f), { font: { bold: true }, align: num(i) ? 'Right' : 'Left', border: line('bottom') }))));
+  }
+  if (group) {
+    add('GroupHeader', b => {
+      b.condition = ref(group);
+      b.objects.push(memo(tmp, 0, 2, W, prettify(group) + ': [' + ref(group) + ']', { font: { bold: true, size: 11 }, fill: '#eeeeee' }));
+    });
+  }
+  add('MasterData', b => {
+    if (spec.layout === 'form') {
+      b.height = fields.length * 20 + 12;
+      fields.forEach((f, i) => {
+        b.objects.push(memo(tmp, 0, 4 + i * 20, lw, prettify(f) + ':', { font: { bold: true } }));
+        b.objects.push(memo(tmp, lw, 4 + i * 20, W - lw, '[' + ref(f) + ']', { format: fmtOf(i), align: num(i) ? 'Right' : 'Left' }));
+      });
+    } else fields.forEach((f, i) => b.objects.push(memo(tmp, cols[i].left, 2, cols[i].width, '[' + ref(f) + ']', { format: fmtOf(i), align: num(i) ? 'Right' : 'Left' })));
+  });
+  if (group) {
+    add('GroupFooter', b => {
+      const nums = fields.map((f, i) => i).filter(num);
+      const sumTxt = i => '[SUM(<' + ref(fields[i]) + '>)]';
+      const sumFmt = i => (kinds[i] === 'money' ? { kind: 'Numeric', formatStr: '%2.2n' } : { kind: 'Numeric', formatStr: '%2.0n' });
+      if (!nums.length) b.objects.push(memo(tmp, 0, 2, W, 'Registros: [COUNT(<' + ref(group) + '>)]', { font: { bold: true } }));
+      else if (spec.layout === 'form') {
+        b.height = nums.length * 20 + 8;
+        nums.forEach((i, k) => {
+          b.objects.push(memo(tmp, 0, 4 + k * 20, lw, 'Total ' + prettify(fields[i]).toLowerCase() + ':', { font: { bold: true } }));
+          b.objects.push(memo(tmp, lw, 4 + k * 20, W - lw, sumTxt(i), { font: { bold: true }, align: 'Right', format: sumFmt(i) }));
+        });
+      } else {
+        if (!num(0)) b.objects.push(memo(tmp, cols[0].left, 2, cols[0].width, 'Total', { font: { bold: true }, border: line('top') }));
+        nums.forEach(i => b.objects.push(memo(tmp, cols[i].left, 2, cols[i].width, sumTxt(i), { font: { bold: true }, align: 'Right', format: sumFmt(i), border: line('top') })));
+      }
+    });
+  }
+  add('PageFooter', b => b.objects.push(memo(tmp, 0, 4, W, 'Página [Page#] de [TotalPages#]', { align: 'Right' })));
+  return page;
 }
 
 function safeFileName(name) {
   return (name || 'relatorio').replace(/[\\/:*?"<>|]/g, '_').trim() || 'relatorio';
 }
 
+// ---------- idioma ----------
+const I18N = {
+  pt: {
+    'data.exFields': 'id, nome, cidade',
+    'data.exSample': '[{"id": 1, "nome": "Ana"}]  ou  id;nome\n1;Ana',
+    'tbl.tituloDoRelatorio': 'Título do relatório',
+    'tbl.cabecalhoDePagina': 'Cabeçalho de página',
+    'tbl.cabecalhoDeColuna': 'Cabeçalho de coluna',
+    'tbl.cabecalho': 'Cabeçalho',
+    'tbl.cabecalhoDeGrupo': 'Cabeçalho de grupo',
+    'tbl.dadosMestre': 'Dados mestre',
+    'tbl.cabecalhoDeDetalhe': 'Cabeçalho de detalhe',
+    'tbl.dadosDeDetalhe': 'Dados de detalhe',
+    'tbl.rodapeDeDetalhe': 'Rodapé de detalhe',
+    'tbl.rodapeDeGrupo': 'Rodapé de grupo',
+    'tbl.rodape': 'Rodapé',
+    'tbl.resumoDoRelatorio': 'Resumo do relatório',
+    'tbl.rodapeDeColuna': 'Rodapé de coluna',
+    'tbl.rodapeDePagina': 'Rodapé de página',
+    'tbl.sobreposicao': 'Sobreposição',
+    'tbl.bandaFilha': 'Banda filha',
+    'tbl.texto': 'Texto',
+    'tbl.linha': 'Linha',
+    'tbl.forma': 'Forma',
+    'tbl.imagem': 'Imagem',
+    'tbl.caixaDeSelecao': 'Caixa de seleção',
+    'tbl.codigoDeBarras': 'Código de barras',
+    'tbl.textoDoSistema': 'Texto do sistema',
+    'tbl.gradiente': 'Gradiente',
+    'tbl.textoRico': 'Texto rico',
+    'tbl.tabelaCruzada': 'Tabela cruzada',
+    'tbl.componente': 'Componente',
+    'tbl.esquerda': 'Esquerda',
+    'tbl.centro': 'Centro',
+    'tbl.direita': 'Direita',
+    'tbl.justificado': 'Justificado',
+    'tbl.topo': 'Topo',
+    'tbl.meio': 'Meio',
+    'tbl.base': 'Base',
+    'tbl.solida': 'Sólida',
+    'tbl.tracejada': 'Tracejada',
+    'tbl.pontilhada': 'Pontilhada',
+    'tbl.tracoPonto': 'Traço-ponto',
+    'tbl.tracoPontoPonto': 'Traço-ponto-ponto',
+    'tbl.dupla': 'Dupla',
+    'tbl.esq': 'Esq.',
+    'tbl.dir': 'Dir.',
+    'tbl.retangulo': 'Retângulo',
+    'tbl.retanguloArredondado': 'Retângulo arredondado',
+    'tbl.elipse': 'Elipse',
+    'tbl.triangulo': 'Triângulo',
+    'tbl.losango': 'Losango',
+    'tbl.visto': 'Visto',
+    'tbl.cruz': 'Cruz',
+    'tbl.cruzEmLinha': 'Cruz em linha',
+    'tbl.mais': 'Mais',
+    'tbl.eliptico': 'Elíptico',
+    'tbl.retangular': 'Retangular',
+    'tbl.verticalDoCentro': 'Vertical do centro',
+    'tbl.horizontalDoCentro': 'Horizontal do centro',
+    'tbl.botao': 'Botão',
+    'tbl.rotulo': 'Rótulo',
+    'tbl.campoDeTexto': 'Campo de texto',
+    'tbl.listaSuspensa': 'Lista suspensa',
+    'tbl.data': 'Data',
+    'tbl.moldura': 'Moldura',
+    'tbl.botaoComGlifo': 'Botão com glifo',
+    'tbl.numerico': 'Numérico',
+    'tbl.numerico2Casas': 'Numérico, 2 casas (%2.2n)',
+    'tbl.numericoInteiro2': 'Numérico, inteiro (%2.0n)',
+    'tbl.numericoGeralG': 'Numérico, geral (%g)',
+    'tbl.moeda': 'Moeda',
+    'tbl.moeda22m': 'Moeda (%2.2m)',
+    'tbl.percentual': 'Percentual',
+    'tbl.percentual22f': 'Percentual (%2.2f%%)',
+    'tbl.hora': 'Hora',
+    'tbl.booleano': 'Booleano',
+    'tbl.naoSim': 'Não / Sim',
+    'tbl.agregados': 'Agregados',
+    'tbl.somaDaExpressao': 'Soma da expressão nas linhas da banda de dados.',
+    'tbl.mediaDaExpressao': 'Média da expressão.',
+    'tbl.menorValorDa': 'Menor valor da expressão.',
+    'tbl.maiorValorDa': 'Maior valor da expressão.',
+    'tbl.quantidadeDeLinhas': 'Quantidade de linhas da banda de dados.',
+    'tbl.numeroDeCaracteres': 'Número de caracteres do texto.',
+    'tbl.trechoDoTexto': 'Trecho do texto a partir de uma posição (começa em 1).',
+    'tbl.posicaoDaPrimeira': 'Posição da primeira ocorrência de parte em s (0 se não achar).',
+    'tbl.removeEspacosDo': 'Remove espaços do início e do fim.',
+    'tbl.converteParaMaiusculas': 'Converte para maiúsculas.',
+    'tbl.converteParaMinusculas': 'Converte para minúsculas.',
+    'tbl.primeiraLetraDe': 'Primeira letra de cada palavra em maiúscula.',
+    'tbl.converteInteiroEm': 'Converte inteiro em texto.',
+    'tbl.converteNumeroReal': 'Converte número real em texto.',
+    'tbl.converteTextoEm': 'Converte texto em inteiro.',
+    'tbl.converteTextoEm2': 'Converte texto em número real.',
+    'tbl.formataNumeroCom': 'Formata número com máscara.',
+    'tbl.formataValoresCom': 'Formata valores com especificadores Delphi.',
+    'tbl.formataDataE': 'Formata data e hora com máscara.',
+    'tbl.aplicaUmaMascara': 'Aplica uma máscara de edição ao texto.',
+    'tbl.dataEHora': 'Data e hora',
+    'tbl.dataComoTexto': 'Data como texto.',
+    'tbl.horaComoTexto': 'Hora como texto.',
+    'tbl.dataAtual': 'Data atual.',
+    'tbl.horaAtual': 'Hora atual.',
+    'tbl.dataEHora2': 'Data e hora atuais.',
+    'tbl.diaDoMes': 'Dia do mês.',
+    'tbl.mes1A': 'Mês (1 a 12).',
+    'tbl.ano': 'Ano.',
+    'tbl.diaDaSemana': 'Dia da semana (1 = domingo).',
+    'tbl.somaNMeses': 'Soma n meses à data.',
+    'tbl.verdadeiroSeO': 'Verdadeiro se o ano é bissexto.',
+    'tbl.quantidadeDeDias': 'Quantidade de dias do mês.',
+    'tbl.numeros': 'Números',
+    'tbl.arredondaParaO': 'Arredonda para o inteiro mais próximo.',
+    'tbl.descartaAParte': 'Descarta a parte decimal.',
+    'tbl.parteInteiraDo': 'Parte inteira do número.',
+    'tbl.parteFracionariaDo': 'Parte fracionária do número.',
+    'tbl.valorAbsoluto': 'Valor absoluto.',
+    'tbl.raizQuadrada': 'Raiz quadrada.',
+    'tbl.outros': 'Outros',
+    'tbl.devolveASe': 'Devolve a se a condição for verdadeira, senão b.',
+    'tbl.caractereDoCodigo': 'Caractere do código n.',
+    'tbl.codigoDoCaractere': 'Código do caractere.',
+    'tbl.verdadeiroSeO2': 'Verdadeiro se o texto é um inteiro válido.',
+    'tbl.verdadeiroSeO3': 'Verdadeiro se o texto é um número válido.',
+    'tbl.verdadeiroSeO4': 'Verdadeiro se o texto é uma data válida.',
+    'ui.selecioneUmaBanda': 'Selecione uma banda antes de inserir um objeto.',
+    'ui.selecioneUmaBanda2': 'Selecione uma banda antes de criar a banda filha.',
+    'ui.controlesSoEntram': 'Controles só entram em páginas de diálogo.',
+    'ui.crieUmaBanda': 'Crie uma banda antes de colar.',
+    'ui.removerPagina': 'Remover página',
+    'ui.novaPagina': 'Nova página',
+    'ui.paginaDeRelatorio': 'Página de relatório com as medidas da atual',
+    'err.relatorio': 'Relatório',
+    'ui.paginaDeDialogo': 'Página de diálogo (formulário)',
+    'ui.dialogo': 'Diálogo',
+    'ui.alinhar': 'Alinhar',
+    'ui.alinhar2': 'Alinhar: ',
+    'ui.distribuirEIgualar': 'Distribuir e igualar',
+    'ui.distribuirHoriz': 'Distribuir horiz.',
+    'ui.espacoHorizontalIgual': 'Espaço horizontal igual (3 ou mais)',
+    'ui.distribuirVert': 'Distribuir vert.',
+    'ui.espacoVerticalIgual': 'Espaço vertical igual (3 ou mais)',
+    'ui.mesmaLargura': 'Mesma largura',
+    'ui.larguraDoPrimeiro': 'Largura do primeiro selecionado',
+    'ui.mesmaAltura': 'Mesma altura',
+    'ui.alturaDoPrimeiro': 'Altura do primeiro selecionado',
+    'ui.ordem': 'Ordem',
+    'ui.trazerPFrente': 'Trazer p/ frente',
+    'ui.ultimaPosicaoNa': 'Última posição na banda (desenhado por cima)',
+    'ui.enviarPTras': 'Enviar p/ trás',
+    'ui.primeiraPosicaoNa': 'Primeira posição na banda (desenhado por baixo)',
+    'ui.semPagina': '(sem página)',
+    'ui.coluna': 'Coluna',
+    'tbl.valor': 'Valor',
+    'ui.alturaDaBanda': 'Altura da banda',
+    'ui.controles': 'Controles',
+    'ui.arrasteParaO': 'Arraste para o formulário ou clique para inserir',
+    'ui.arrasteParaUma': 'Arraste para uma banda ou clique para inserir na banda selecionada',
+    'ui.criaUmaBanda': 'Cria uma banda filha e a liga à banda selecionada',
+    'ui.arrasteParaUma2': 'Arraste para uma banda',
+    'ui.semCampos': 'Sem campos',
+    'ui.nenhumDataset': 'Nenhum dataset',
+    'ui.objetos': 'Objetos',
+    'ui.adicionarBanda': 'Adicionar banda',
+    'ui.campos': 'Campos',
+    'props.editorDeExpressao': 'Editor de expressão',
+    'props.variaveis': 'Variáveis',
+    'props.funcoes': 'Funções',
+    'props.aplicar': 'Aplicar',
+    'props.cancelar': 'Cancelar',
+    'err.nome': 'Nome',
+    'props.semCor': 'Sem cor',
+    'ui.largura': 'Largura',
+    'props.cor': 'Cor',
+    'props.estilo': 'Estilo',
+    'props.borda': 'Borda',
+    'props.todas': 'Todas',
+    'props.nenhuma': 'Nenhuma',
+    'tbl.campo': 'Campo',
+    'props.personalizado': 'Personalizado',
+    'props.formato': 'Formato',
+    'err.tipo': 'Tipo',
+    'props.mascara': 'Máscara',
+    'props.destaque': 'Destaque',
+    'props.destaqueCondicional': 'Destaque condicional',
+    'props.condicao': 'Condição',
+    'props.corDaFonte': 'Cor da fonte',
+    'props.fundo': 'Fundo',
+    'props.negrito': 'Negrito',
+    'props.evento': 'Evento',
+    'props.abreAAba': 'Abre a aba Código na procedure; cria se não existir',
+    'props.ir': 'Ir',
+    'props.criar': 'Criar',
+    'props.removerEvento': 'Remover evento',
+    'props.eventos': 'Eventos',
+    'props.adicionarEvento': 'Adicionar evento',
+    'props.atributosFrExtras': 'Atributos FR extras ({0})',
+    'props.atributo': 'Atributo',
+    'props.removerAtributo': 'Remover atributo',
+    'props.adicionarAtributo': 'Adicionar atributo',
+    'props.aImagemPrecisa': 'A imagem precisa ser PNG.',
+    'props.carregarPng': 'Carregar PNG',
+    'props.limpar': 'Limpar',
+    'props.pngEmbutido0': 'PNG embutido, {0} KB',
+    'props.nenhumaImagem': 'Nenhuma imagem',
+    'props.textoAvancado': 'Texto avançado',
+    'props.rotacao': 'Rotação',
+    'props.entrelinha': 'Entrelinha',
+    'props.espLetras': 'Esp. letras',
+    'props.espParagr': 'Esp. parágr.',
+    'props.margemX': 'Margem X',
+    'props.margemY': 'Margem Y',
+    'props.sombra': 'Sombra',
+    'props.visivel': 'Visível',
+    'props.larguraAutomatica': 'Largura automática',
+    'props.ocultarZeros': 'Ocultar zeros',
+    'props.suprimirRepetidos': 'Suprimir repetidos',
+    'props.cortar': 'Cortar',
+    'props.nenhumStyle': 'Nenhum style.',
+    'props.adicionarStyle': 'Adicionar style',
+    'props.removerStyle': 'Remover style',
+    'props.fonte': 'Fonte',
+    'props.tamanho': 'Tamanho',
+    'props.italico': 'Itálico',
+    'props.sublinhado': 'Sublinhado',
+    'props.tachado': 'Tachado',
+    'props.preenchimento': 'Preenchimento',
+    'props.paginaMm': 'Página (mm)',
+    'props.papel': 'Papel',
+    'props.orientacao': 'Orientação',
+    'props.retrato': 'Retrato',
+    'props.paisagem': 'Paisagem',
+    'ui.altura': 'Altura',
+    'props.margemEsq': 'Margem esq.',
+    'props.margemDir': 'Margem dir.',
+    'props.margemSup': 'Margem sup.',
+    'props.margemInf': 'Margem inf.',
+    'props.colunas': 'Colunas',
+    'props.largColuna': 'Larg. coluna',
+    'props.impressao': 'Impressão',
+    'props.sobreAPagina': 'Sobre a página anterior',
+    'props.tituloAntesDo': 'Título antes do cabeçalho',
+    'props.espelharMargens': 'Espelhar margens',
+    'props.descricao': 'Descrição',
+    'props.autor': 'Autor',
+    'props.controle0': 'Controle: {0}',
+    'props.classe': 'Classe',
+    'ui.nenhum': 'Nenhum',
+    'props.itens': 'Itens',
+    'props.marcada': 'Marcada',
+    'props.removerControle': 'Remover controle',
+    'props.paginaDeDialogo': 'Página de diálogo (px)',
+    'props.arrasteUmControle': 'Arraste um controle para o formulário ou clique para inserir.',
+    'props.0ObjetosSelecionados': '{0} objetos selecionados',
+    'props.removerObjetos': 'Remover objetos',
+    'props.objeto0': 'Objeto {0}',
+    'props.alinhamento': 'Alinhamento',
+    'props.quebraDeLinha': 'Quebra de linha',
+    'props.esticarAltura': 'Esticar altura',
+    'props.esticar': 'Esticar',
+    'props.manterProporcao': 'Manter proporção',
+    'props.centralizar': 'Centralizar',
+    'props.arquivo': 'Arquivo',
+    'props.expressao': 'Expressão',
+    'props.conteudo': 'Conteúdo',
+    'props.mostrarTexto': 'Mostrar texto',
+    'tbl.traco': 'Traço',
+    'props.corInicial': 'Cor inicial',
+    'props.corFinal': 'Cor final',
+    'props.textoPuroTambem': 'Texto puro também vale; o FastReport recebe RTF.',
+    'props.componentePreservadoCo': 'Componente preservado como veio do arquivo.',
+    'err.pagina': 'Página',
+    'props.linhas': 'Linhas',
+    'props.celulas': 'Células',
+    'props.umCampoPor': 'Um campo por linha.',
+    'props.setaNoInicio': 'Seta no início',
+    'props.setaNoFim': 'Seta no fim',
+    'props.removerObjeto': 'Remover objeto',
+    'props.banda0': 'Banda {0}',
+    'props.colunasELinhas': 'Colunas e linhas',
+    'ui.espaco': 'Espaço',
+    'props.noDeLinhas': 'Nº de linhas',
+    'props.filtro': 'Filtro',
+    'props.permitirQuebra': 'Permitir quebra',
+    'props.manterJunto': 'Manter junto',
+    'props.manterCabecalho': 'Manter cabeçalho',
+    'props.repetirEmNova': 'Repetir em nova página',
+    'props.naPrimeiraPagina': 'Na primeira página',
+    'props.naUltimaPagina': 'Na última página',
+    'props.removerBanda': 'Remover banda',
+    'props.selecioneUmaBanda': 'Selecione uma banda ou um objeto para editar as propriedades.',
+    'ui.adicionar': 'Adicionar',
+    'ui.remover': 'Remover',
+    'data.removerODataset': 'Remover o dataset {0}?',
+    'data.consultando': 'Consultando...',
+    'data.0CampoS': '{0} campo(s) detectado(s).',
+    'data.falhaAoDetectar': 'Falha ao detectar campos: {0}',
+    'data.adicioneUmDataset': 'Adicione um dataset para começar.',
+    'data.detectarCampos': 'Detectar campos',
+    'data.padraoPeloTipo': 'padrão pelo tipo',
+    'data.conexao': 'Conexão',
+    'data.mestre': 'Mestre',
+    'data.montarSql': 'Montar SQL',
+    'data.parametros': 'Parâmetros',
+    'data.useNomeNo': 'Use :nome no SQL. A expressão liga o parâmetro ao mestre, ex.: <Mestre."ID">.',
+    'tbl.expressao': 'expressão',
+    'data.removerParametro': 'Remover parâmetro',
+    'data.adicionarParametro': 'Adicionar parâmetro',
+    'data.sincronizarParams': 'Sincronizar params',
+    'data.conexoes': 'Conexões',
+    'data.adoStringDe': 'ADO: string de conexão; IBX/FIB: caminho do banco; DBX: ConnectionName. Parâmetros: um item por linha.',
+    'data.banco': 'Banco',
+    'data.pedirLogin': 'Pedir login',
+    'data.removerConexao': 'Remover conexão',
+    'data.adicionarConexao': 'Adicionar conexão',
+    'data.informeATabela': 'Informe a tabela.',
+    'data.idNomeVazio': 'id, nome (vazio = *)',
+    'tbl.tabela': 'Tabela',
+    'data.condicoesWhere': 'Condições (WHERE)',
+    'data.valorParamOu': 'valor, :param ou 1, 2, 3 no IN',
+    'data.adicionarCondicao': 'Adicionar condição',
+    'data.ordenacaoOrderBy': 'Ordenação (ORDER BY)',
+    'data.adicionarOrdenacao': 'Adicionar ordenação',
+    'data.gerarSql': 'Gerar SQL',
+    'data.variaveisDoRelatorio': 'Variáveis do relatório',
+    'data.oValorE': 'O valor é uma expressão FR3; texto vai entre aspas simples, ex.: \'abc\'. Use no texto como [Nome].',
+    'data.removerVariavel': 'Remover variável',
+    'data.adicionarVariavel': 'Adicionar variável',
+    'data.dadosDeExemplo': 'Dados de exemplo',
+    'data.soParaA': 'Só para a prévia: JSON (lista de objetos) ou CSV com cabeçalho. Não vai para o .fr3.',
+    'data.0Linhas': '{0} linhas',
+    'data.informeOsCampos': 'Informe os campos do dataset antes de gerar o exemplo.',
+    'data.gerarExemplo': 'Gerar exemplo',
+    'app.pagina0De': 'Página {0} de {1}',
+    'app.semPaginas': 'Sem páginas',
+    'app.semDadosDe': 'Sem dados de exemplo em: {0} (aba Dados).',
+    'app.agruparPor': 'Agrupar por',
+    'tbl.titulo': 'Título',
+    'app.crieUmDataset': 'Crie um dataset na aba Dados antes de usar o assistente.',
+    'app.oDatasetNao': 'O dataset não tem campos. Preencha os campos na aba Dados.',
+    'app.subir': 'Subir',
+    'app.descer': 'Descer',
+    'app.semGrupo': '(sem grupo)',
+    'app.listaEmColunas': 'Lista em colunas',
+    'app.formulario': 'Formulário',
+    'app.novoRelatorio0': 'Novo relatório: {0}/{1} {2}',
+    'app.voltar': 'Voltar',
+    'app.avancar': 'Avançar',
+    'app.informeUmNome': 'Informe um nome de procedure válido (letras, números e _).',
+    'app.falhaAoContatar': 'Falha ao contatar o servidor: {0}',
+    'app.importacaoRecusada0': 'Importação recusada: {0}',
+    'app.naoFoiPossivel': 'Não foi possível abrir {0}: {1}',
+    'app.exportacaoRecusada0': 'Exportação recusada: {0}',
+    'app.descartarORelatorio': 'Descartar o relatório atual e começar um novo?',
+    'ui.removerABanda': 'Remover a banda {0} e seus {1} objeto(s)?',
+    'ui.removerAPagina': 'Remover a página {0} e suas {1}?',
+    'ui.0ControleS': '{0} controle(s)',
+    'ui.0BandaS': '{0} banda(s)',
+    'ui.subreport0': 'Subreport → {0}',
+    'err.oArquivoNao': 'O arquivo não é um relatório válido.',
+    'err.tipoDeControle': 'Tipo de controle inválido: {0}',
+    'err.tipoDeBanda': 'Tipo de banda inválido: {0}',
+    'err.jsonInvalido0': 'JSON inválido: {0}',
+    'err.cadaItemDo': 'Cada item do JSON deve ser um objeto.',
+    'err.oCabecalhoDo': 'O cabeçalho do CSV tem coluna sem nome.',
+    'err.datasetNaoEncontrado': 'Dataset não encontrado: {0}',
+    'app.desfazerCtrlZ': 'Desfazer (Ctrl+Z)',
+    'app.desfazer': 'Desfazer',
+    'app.refazerCtrlY': 'Refazer (Ctrl+Y)',
+    'app.refazer': 'Refazer',
+    'app.novo': 'Novo',
+    'app.assistenteDeNovo': 'Assistente de novo relatório',
+    'app.novoRelatorio': 'Novo relatório',
+    'app.abrir': 'Abrir',
+    'app.salvar': 'Salvar',
+    'app.importarUmRelatorio': 'Importar um relatório .fr3',
+    'app.abrirFr3': 'Abrir .fr3',
+    'app.salvarComoFr3': 'Salvar como .fr3',
+    'app.salvarFr3': 'Salvar .fr3',
+    'app.fechar': 'Fechar',
+    'app.design': 'Design',
+    'tbl.dados': 'Dados',
+    'data.previa': 'Prévia',
+    'tbl.codigo': 'Código',
+    'ui.zoom': 'Zoom',
+    'app.anterior': 'Anterior',
+    'app.proxima': 'Próxima',
+    'app.scriptDoRelatorio': 'Script do relatório (PascalScript)',
+  },
+  en: {
+    'data.exFields': 'id, name, city',
+    'data.exSample': '[{"id": 1, "name": "Ana"}]  or  id;name\n1;Ana',
+    'tbl.tituloDoRelatorio': 'Report title',
+    'tbl.cabecalhoDePagina': 'Page header',
+    'tbl.cabecalhoDeColuna': 'Column header',
+    'tbl.cabecalho': 'Header',
+    'tbl.cabecalhoDeGrupo': 'Group header',
+    'tbl.dadosMestre': 'Master data',
+    'tbl.cabecalhoDeDetalhe': 'Detail header',
+    'tbl.dadosDeDetalhe': 'Detail data',
+    'tbl.rodapeDeDetalhe': 'Detail footer',
+    'tbl.rodapeDeGrupo': 'Group footer',
+    'tbl.rodape': 'Footer',
+    'tbl.resumoDoRelatorio': 'Report summary',
+    'tbl.rodapeDeColuna': 'Column footer',
+    'tbl.rodapeDePagina': 'Page footer',
+    'tbl.sobreposicao': 'Overlay',
+    'tbl.bandaFilha': 'Child band',
+    'tbl.texto': 'Text',
+    'tbl.linha': 'Line',
+    'tbl.forma': 'Shape',
+    'tbl.imagem': 'Image',
+    'tbl.caixaDeSelecao': 'Checkbox',
+    'tbl.codigoDeBarras': 'Barcode',
+    'tbl.textoDoSistema': 'System text',
+    'tbl.gradiente': 'Gradient',
+    'tbl.textoRico': 'Rich text',
+    'tbl.tabelaCruzada': 'Cross table',
+    'tbl.componente': 'Component',
+    'tbl.esquerda': 'Left',
+    'tbl.centro': 'Center',
+    'tbl.direita': 'Right',
+    'tbl.justificado': 'Justified',
+    'tbl.topo': 'Top',
+    'tbl.meio': 'Middle',
+    'tbl.base': 'Bottom',
+    'tbl.solida': 'Solid',
+    'tbl.tracejada': 'Dashed',
+    'tbl.pontilhada': 'Dotted',
+    'tbl.tracoPonto': 'Dash-dot',
+    'tbl.tracoPontoPonto': 'Dash-dot-dot',
+    'tbl.dupla': 'Double',
+    'tbl.esq': 'Left',
+    'tbl.dir': 'Right',
+    'tbl.retangulo': 'Rectangle',
+    'tbl.retanguloArredondado': 'Rounded rectangle',
+    'tbl.elipse': 'Ellipse',
+    'tbl.triangulo': 'Triangle',
+    'tbl.losango': 'Diamond',
+    'tbl.visto': 'Check mark',
+    'tbl.cruz': 'Cross',
+    'tbl.cruzEmLinha': 'Line cross',
+    'tbl.mais': 'Plus',
+    'tbl.eliptico': 'Elliptic',
+    'tbl.retangular': 'Rectangular',
+    'tbl.verticalDoCentro': 'Vertical from center',
+    'tbl.horizontalDoCentro': 'Horizontal from center',
+    'tbl.botao': 'Button',
+    'tbl.rotulo': 'Label',
+    'tbl.campoDeTexto': 'Text field',
+    'tbl.listaSuspensa': 'Dropdown list',
+    'tbl.data': 'Date',
+    'tbl.moldura': 'Frame',
+    'tbl.botaoComGlifo': 'Glyph button',
+    'tbl.numerico': 'Numeric',
+    'tbl.numerico2Casas': 'Numeric, 2 decimals (%2.2n)',
+    'tbl.numericoInteiro2': 'Numeric, integer (%2.0n)',
+    'tbl.numericoGeralG': 'Numeric, general (%g)',
+    'tbl.moeda': 'Currency',
+    'tbl.moeda22m': 'Currency (%2.2m)',
+    'tbl.percentual': 'Percent',
+    'tbl.percentual22f': 'Percent (%2.2f%%)',
+    'tbl.hora': 'Time',
+    'tbl.booleano': 'Boolean',
+    'tbl.naoSim': 'No / Yes',
+    'tbl.agregados': 'Aggregates',
+    'tbl.somaDaExpressao': 'Sum of the expression over the data band rows.',
+    'tbl.mediaDaExpressao': 'Average of the expression.',
+    'tbl.menorValorDa': 'Smallest value of the expression.',
+    'tbl.maiorValorDa': 'Largest value of the expression.',
+    'tbl.quantidadeDeLinhas': 'Number of rows in the data band.',
+    'tbl.numeroDeCaracteres': 'Number of characters in the text.',
+    'tbl.trechoDoTexto': 'Part of the text from a position (starts at 1).',
+    'tbl.posicaoDaPrimeira': 'Position of the first occurrence of part in s (0 if not found).',
+    'tbl.removeEspacosDo': 'Removes spaces from the start and end.',
+    'tbl.converteParaMaiusculas': 'Converts to uppercase.',
+    'tbl.converteParaMinusculas': 'Converts to lowercase.',
+    'tbl.primeiraLetraDe': 'First letter of each word in uppercase.',
+    'tbl.converteInteiroEm': 'Converts integer to text.',
+    'tbl.converteNumeroReal': 'Converts real number to text.',
+    'tbl.converteTextoEm': 'Converts text to integer.',
+    'tbl.converteTextoEm2': 'Converts text to real number.',
+    'tbl.formataNumeroCom': 'Formats a number with a mask.',
+    'tbl.formataValoresCom': 'Formats values with Delphi specifiers.',
+    'tbl.formataDataE': 'Formats date and time with a mask.',
+    'tbl.aplicaUmaMascara': 'Applies an edit mask to the text.',
+    'tbl.dataEHora': 'Date and time',
+    'tbl.dataComoTexto': 'Date as text.',
+    'tbl.horaComoTexto': 'Time as text.',
+    'tbl.dataAtual': 'Current date.',
+    'tbl.horaAtual': 'Current time.',
+    'tbl.dataEHora2': 'Current date and time.',
+    'tbl.diaDoMes': 'Day of the month.',
+    'tbl.mes1A': 'Month (1 to 12).',
+    'tbl.ano': 'Year.',
+    'tbl.diaDaSemana': 'Day of the week (1 = Sunday).',
+    'tbl.somaNMeses': 'Adds n months to the date.',
+    'tbl.verdadeiroSeO': 'True if the year is a leap year.',
+    'tbl.quantidadeDeDias': 'Number of days in the month.',
+    'tbl.numeros': 'Numbers',
+    'tbl.arredondaParaO': 'Rounds to the nearest integer.',
+    'tbl.descartaAParte': 'Discards the decimal part.',
+    'tbl.parteInteiraDo': 'Integer part of the number.',
+    'tbl.parteFracionariaDo': 'Fractional part of the number.',
+    'tbl.valorAbsoluto': 'Absolute value.',
+    'tbl.raizQuadrada': 'Square root.',
+    'tbl.outros': 'Other',
+    'tbl.devolveASe': 'Returns a if the condition is true, otherwise b.',
+    'tbl.caractereDoCodigo': 'Character with code n.',
+    'tbl.codigoDoCaractere': 'Character code.',
+    'tbl.verdadeiroSeO2': 'True if the text is a valid integer.',
+    'tbl.verdadeiroSeO3': 'True if the text is a valid number.',
+    'tbl.verdadeiroSeO4': 'True if the text is a valid date.',
+    'ui.selecioneUmaBanda': 'Select a band before inserting an object.',
+    'ui.selecioneUmaBanda2': 'Select a band before creating the child band.',
+    'ui.controlesSoEntram': 'Controls only go on dialog pages.',
+    'ui.crieUmaBanda': 'Create a band before pasting.',
+    'ui.removerPagina': 'Remove page',
+    'ui.novaPagina': 'New page',
+    'ui.paginaDeRelatorio': 'Report page with the current page\'s size',
+    'err.relatorio': 'Report',
+    'ui.paginaDeDialogo': 'Dialog page (form)',
+    'ui.dialogo': 'Dialog',
+    'ui.alinhar': 'Align',
+    'ui.alinhar2': 'Align: ',
+    'ui.distribuirEIgualar': 'Distribute and match',
+    'ui.distribuirHoriz': 'Distribute horiz.',
+    'ui.espacoHorizontalIgual': 'Equal horizontal spacing (3 or more)',
+    'ui.distribuirVert': 'Distribute vert.',
+    'ui.espacoVerticalIgual': 'Equal vertical spacing (3 or more)',
+    'ui.mesmaLargura': 'Same width',
+    'ui.larguraDoPrimeiro': 'Width of the first selected',
+    'ui.mesmaAltura': 'Same height',
+    'ui.alturaDoPrimeiro': 'Height of the first selected',
+    'ui.ordem': 'Order',
+    'ui.trazerPFrente': 'Bring to front',
+    'ui.ultimaPosicaoNa': 'Last position in the band (drawn on top)',
+    'ui.enviarPTras': 'Send to back',
+    'ui.primeiraPosicaoNa': 'First position in the band (drawn underneath)',
+    'ui.semPagina': '(no page)',
+    'ui.coluna': 'Column',
+    'tbl.valor': 'Value',
+    'ui.alturaDaBanda': 'Band height',
+    'ui.controles': 'Controls',
+    'ui.arrasteParaO': 'Drag onto the form or click to insert',
+    'ui.arrasteParaUma': 'Drag onto a band or click to insert in the selected band',
+    'ui.criaUmaBanda': 'Creates a child band linked to the selected band',
+    'ui.arrasteParaUma2': 'Drag onto a band',
+    'ui.semCampos': 'No fields',
+    'ui.nenhumDataset': 'No dataset',
+    'ui.objetos': 'Objects',
+    'ui.adicionarBanda': 'Add band',
+    'ui.campos': 'Fields',
+    'props.editorDeExpressao': 'Expression editor',
+    'props.variaveis': 'Variables',
+    'props.funcoes': 'Functions',
+    'props.aplicar': 'Apply',
+    'props.cancelar': 'Cancel',
+    'err.nome': 'Name',
+    'props.semCor': 'No color',
+    'ui.largura': 'Width',
+    'props.cor': 'Color',
+    'props.estilo': 'Style',
+    'props.borda': 'Border',
+    'props.todas': 'All',
+    'props.nenhuma': 'None',
+    'tbl.campo': 'Field',
+    'props.personalizado': 'Custom',
+    'props.formato': 'Format',
+    'err.tipo': 'Type',
+    'props.mascara': 'Mask',
+    'props.destaque': 'Highlight',
+    'props.destaqueCondicional': 'Conditional highlight',
+    'props.condicao': 'Condition',
+    'props.corDaFonte': 'Font color',
+    'props.fundo': 'Background',
+    'props.negrito': 'Bold',
+    'props.evento': 'Event',
+    'props.abreAAba': 'Opens the Code tab at the procedure; creates it if missing',
+    'props.ir': 'Go',
+    'props.criar': 'Create',
+    'props.removerEvento': 'Remove event',
+    'props.eventos': 'Events',
+    'props.adicionarEvento': 'Add event',
+    'props.atributosFrExtras': 'Extra FR attributes ({0})',
+    'props.atributo': 'Attribute',
+    'props.removerAtributo': 'Remove attribute',
+    'props.adicionarAtributo': 'Add attribute',
+    'props.aImagemPrecisa': 'The image must be a PNG.',
+    'props.carregarPng': 'Load PNG',
+    'props.limpar': 'Clear',
+    'props.pngEmbutido0': 'Embedded PNG, {0} KB',
+    'props.nenhumaImagem': 'No image',
+    'props.textoAvancado': 'Advanced text',
+    'props.rotacao': 'Rotation',
+    'props.entrelinha': 'Line spacing',
+    'props.espLetras': 'Letter spacing',
+    'props.espParagr': 'Paragraph spacing',
+    'props.margemX': 'Margin X',
+    'props.margemY': 'Margin Y',
+    'props.sombra': 'Shadow',
+    'props.visivel': 'Visible',
+    'props.larguraAutomatica': 'Auto width',
+    'props.ocultarZeros': 'Hide zeros',
+    'props.suprimirRepetidos': 'Suppress repeated',
+    'props.cortar': 'Clip',
+    'props.nenhumStyle': 'No styles.',
+    'props.adicionarStyle': 'Add style',
+    'props.removerStyle': 'Remove style',
+    'props.fonte': 'Font',
+    'props.tamanho': 'Size',
+    'props.italico': 'Italic',
+    'props.sublinhado': 'Underline',
+    'props.tachado': 'Strikethrough',
+    'props.preenchimento': 'Fill',
+    'props.paginaMm': 'Page (mm)',
+    'props.papel': 'Paper',
+    'props.orientacao': 'Orientation',
+    'props.retrato': 'Portrait',
+    'props.paisagem': 'Landscape',
+    'ui.altura': 'Height',
+    'props.margemEsq': 'Left margin',
+    'props.margemDir': 'Right margin',
+    'props.margemSup': 'Top margin',
+    'props.margemInf': 'Bottom margin',
+    'props.colunas': 'Columns',
+    'props.largColuna': 'Column width',
+    'props.impressao': 'Printing',
+    'props.sobreAPagina': 'Over the previous page',
+    'props.tituloAntesDo': 'Title before header',
+    'props.espelharMargens': 'Mirror margins',
+    'props.descricao': 'Description',
+    'props.autor': 'Author',
+    'props.controle0': 'Control: {0}',
+    'props.classe': 'Class',
+    'ui.nenhum': 'None',
+    'props.itens': 'Items',
+    'props.marcada': 'Checked',
+    'props.removerControle': 'Remove control',
+    'props.paginaDeDialogo': 'Dialog page (px)',
+    'props.arrasteUmControle': 'Drag a control onto the form or click to insert.',
+    'props.0ObjetosSelecionados': '{0} objects selected',
+    'props.removerObjetos': 'Remove objects',
+    'props.objeto0': 'Object {0}',
+    'props.alinhamento': 'Alignment',
+    'props.quebraDeLinha': 'Word wrap',
+    'props.esticarAltura': 'Stretch height',
+    'props.esticar': 'Stretch',
+    'props.manterProporcao': 'Keep aspect ratio',
+    'props.centralizar': 'Center',
+    'props.arquivo': 'File',
+    'props.expressao': 'Expression',
+    'props.conteudo': 'Content',
+    'props.mostrarTexto': 'Show text',
+    'tbl.traco': 'Stroke',
+    'props.corInicial': 'Start color',
+    'props.corFinal': 'End color',
+    'props.textoPuroTambem': 'Plain text works too; FastReport receives RTF.',
+    'props.componentePreservadoCo': 'Component preserved as it came from the file.',
+    'err.pagina': 'Page',
+    'props.linhas': 'Rows',
+    'props.celulas': 'Cells',
+    'props.umCampoPor': 'One field per line.',
+    'props.setaNoInicio': 'Arrow at start',
+    'props.setaNoFim': 'Arrow at end',
+    'props.removerObjeto': 'Remove object',
+    'props.banda0': 'Band {0}',
+    'props.colunasELinhas': 'Columns and rows',
+    'ui.espaco': 'Gap',
+    'props.noDeLinhas': 'Row count',
+    'props.filtro': 'Filter',
+    'props.permitirQuebra': 'Allow break',
+    'props.manterJunto': 'Keep together',
+    'props.manterCabecalho': 'Keep header',
+    'props.repetirEmNova': 'Repeat on new page',
+    'props.naPrimeiraPagina': 'On first page',
+    'props.naUltimaPagina': 'On last page',
+    'props.removerBanda': 'Remove band',
+    'props.selecioneUmaBanda': 'Select a band or an object to edit its properties.',
+    'ui.adicionar': 'Add',
+    'ui.remover': 'Remove',
+    'data.removerODataset': 'Remove dataset {0}?',
+    'data.consultando': 'Querying...',
+    'data.0CampoS': '{0} field(s) detected.',
+    'data.falhaAoDetectar': 'Failed to detect fields: {0}',
+    'data.adicioneUmDataset': 'Add a dataset to get started.',
+    'data.detectarCampos': 'Detect fields',
+    'data.padraoPeloTipo': 'default by type',
+    'data.conexao': 'Connection',
+    'data.mestre': 'Master',
+    'data.montarSql': 'Build SQL',
+    'data.parametros': 'Parameters',
+    'data.useNomeNo': 'Use :name in the SQL. The expression links the parameter to the master, e.g. <Master."ID">.',
+    'tbl.expressao': 'expression',
+    'data.removerParametro': 'Remove parameter',
+    'data.adicionarParametro': 'Add parameter',
+    'data.sincronizarParams': 'Sync params',
+    'data.conexoes': 'Connections',
+    'data.adoStringDe': 'ADO: connection string; IBX/FIB: database path; DBX: ConnectionName. Parameters: one item per line.',
+    'data.banco': 'Database',
+    'data.pedirLogin': 'Ask for login',
+    'data.removerConexao': 'Remove connection',
+    'data.adicionarConexao': 'Add connection',
+    'data.informeATabela': 'Enter the table.',
+    'data.idNomeVazio': 'id, name (empty = *)',
+    'tbl.tabela': 'Table',
+    'data.condicoesWhere': 'Conditions (WHERE)',
+    'data.valorParamOu': 'value, :param or 1, 2, 3 for IN',
+    'data.adicionarCondicao': 'Add condition',
+    'data.ordenacaoOrderBy': 'Ordering (ORDER BY)',
+    'data.adicionarOrdenacao': 'Add ordering',
+    'data.gerarSql': 'Generate SQL',
+    'data.variaveisDoRelatorio': 'Report variables',
+    'data.oValorE': 'The value is an FR3 expression; text goes in single quotes, e.g. \'abc\'. Use it in text as [Name].',
+    'data.removerVariavel': 'Remove variable',
+    'data.adicionarVariavel': 'Add variable',
+    'data.dadosDeExemplo': 'Sample data',
+    'data.soParaA': 'Preview only: JSON (list of objects) or CSV with a header. Not saved to the .fr3.',
+    'data.0Linhas': '{0} rows',
+    'data.informeOsCampos': 'Enter the dataset fields before generating the sample.',
+    'data.gerarExemplo': 'Generate sample',
+    'app.pagina0De': 'Page {0} of {1}',
+    'app.semPaginas': 'No pages',
+    'app.semDadosDe': 'No sample data in: {0} (Data tab).',
+    'app.agruparPor': 'Group by',
+    'tbl.titulo': 'Title',
+    'app.crieUmDataset': 'Create a dataset in the Data tab before using the wizard.',
+    'app.oDatasetNao': 'The dataset has no fields. Fill in the fields in the Data tab.',
+    'app.subir': 'Move up',
+    'app.descer': 'Move down',
+    'app.semGrupo': '(no group)',
+    'app.listaEmColunas': 'Column list',
+    'app.formulario': 'Form',
+    'app.novoRelatorio0': 'New report: {0}/{1} {2}',
+    'app.voltar': 'Back',
+    'app.avancar': 'Next',
+    'app.informeUmNome': 'Enter a valid procedure name (letters, numbers and _).',
+    'app.falhaAoContatar': 'Failed to contact the server: {0}',
+    'app.importacaoRecusada0': 'Import refused: {0}',
+    'app.naoFoiPossivel': 'Could not open {0}: {1}',
+    'app.exportacaoRecusada0': 'Export refused: {0}',
+    'app.descartarORelatorio': 'Discard the current report and start a new one?',
+    'ui.removerABanda': 'Remove band {0} and its {1} object(s)?',
+    'ui.removerAPagina': 'Remove page {0} and its {1}?',
+    'ui.0ControleS': '{0} control(s)',
+    'ui.0BandaS': '{0} band(s)',
+    'ui.subreport0': 'Subreport → {0}',
+    'err.oArquivoNao': 'The file is not a valid report.',
+    'err.tipoDeControle': 'Invalid control type: {0}',
+    'err.tipoDeBanda': 'Invalid band type: {0}',
+    'err.jsonInvalido0': 'Invalid JSON: {0}',
+    'err.cadaItemDo': 'Each JSON item must be an object.',
+    'err.oCabecalhoDo': 'The CSV header has an unnamed column.',
+    'err.datasetNaoEncontrado': 'Dataset not found: {0}',
+    'app.desfazerCtrlZ': 'Undo (Ctrl+Z)',
+    'app.desfazer': 'Undo',
+    'app.refazerCtrlY': 'Redo (Ctrl+Y)',
+    'app.refazer': 'Redo',
+    'app.novo': 'New',
+    'app.assistenteDeNovo': 'New report wizard',
+    'app.novoRelatorio': 'New report',
+    'app.abrir': 'Open',
+    'app.salvar': 'Save',
+    'app.importarUmRelatorio': 'Import an .fr3 report',
+    'app.abrirFr3': 'Open .fr3',
+    'app.salvarComoFr3': 'Save as .fr3',
+    'app.salvarFr3': 'Save .fr3',
+    'app.fechar': 'Close',
+    'app.design': 'Design',
+    'tbl.dados': 'Data',
+    'data.previa': 'Preview',
+    'tbl.codigo': 'Code',
+    'ui.zoom': 'Zoom',
+    'app.anterior': 'Previous',
+    'app.proxima': 'Next',
+    'app.scriptDoRelatorio': 'Report script (PascalScript)',
+  },
+};
+let LANG = 'pt';
+function t(key, ...args) {
+  const s = (I18N[LANG] && I18N[LANG][key] != null) ? I18N[LANG][key] : (I18N.pt[key] != null ? I18N.pt[key] : key);
+  return s.replace(/\{(\d+)\}/g, (m, i) => (args[+i] == null ? m : args[+i]));
+}
+const tx = t;
+// tabelas de rótulos que o código guarda prontas: reescritas no lugar a cada troca de idioma
+const TR_TABLES = [BAND_LABEL, OBJ_LABEL, CONTROL_LABEL, ALIGNS, VALIGNS, BORDER_STYLES, BORDER_SIDES, SHAPES, CHECK_STYLES, GRADIENTS, FORMAT_PRESETS, FR3_FUNCS];
+const TR_SNAP = JSON.parse(JSON.stringify(TR_TABLES));
+const TR_KEY = {};
+Object.keys(I18N.pt).forEach(k => { TR_KEY[I18N.pt[k]] = k; });
+function retranslate() {
+  const walk = (live, snap) => {
+    Object.keys(snap).forEach(k => {
+      if (typeof snap[k] === 'string') { if (TR_KEY[snap[k]]) live[k] = t(TR_KEY[snap[k]]); } else if (snap[k] && typeof snap[k] === 'object') walk(live[k], snap[k]);
+    });
+  };
+  TR_TABLES.forEach((tb, i) => walk(tb, TR_SNAP[i]));
+}
+function setLang(l) {
+  LANG = I18N[l] ? l : 'pt';
+  retranslate();
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { newDefaultReport, newBlankReport, normalizeReport, serialize, makeObject, makeBand, insertBand, uniqueName, snap, contentWidth, exprField, exprVar, exprFunc, exprCaret, FR3_FUNCS, FORMAT_PRESETS, BAND_ORDER, SINGLE_BANDS };
+  module.exports = { I18N, t, setLang, OBJ_KINDS_ALL, CONTROL_KINDS_ALL, RAW_BAND, ctlAll, ctlFind, rawClass, EXTRA_KEYS, dropExtra, propSnap, dropChanged, gradientCss, rtfText, paperPreset, setOrientation, setPaper, PAPERS, GRADIENTS, OBJ_KINDS, newPage, alignObjs, distributeObjs, sameSize, zOrder, pasteObjs, allNames, sqlParams, buildSql, masterCandidates, ZOOMS, newDefaultReport, newBlankReport, normalizeReport, serialize, makeObject, makeBand, insertBand, uniqueName, snap, contentWidth, exprField, exprVar, exprFunc, exprCaret, FR3_FUNCS, FORMAT_PRESETS, BAND_ORDER, SINGLE_BANDS, CONTROL_KINDS, CONTROL_EVENTS, DIALOG_EVENTS, DEFAULT_SCRIPT, newDialogPage, procIndex, makeControl, placeControl, resizeControl, insertProcedure, highlightPas, parseSample, sampleText, genSample, fieldKind, formatValue, detailRows, runReport, wizardPage, memo };
 }
 
 // ---------- interface ----------
 if (typeof document !== 'undefined') {
   let report;
-  let sel = { band: null, obj: null };
+  let sel = { band: null, obj: null, objs: [], ctl: null };
+  let pageMenu = false;
   let tab = 'design';
   let dsIndex = 0;
   let editing = null;
   let dragData = null;
   let areaEls = [];
+  let pg = 0;
+  let zoom = 1;
+  let styleIdx = 0;
+  let clip = null;
+  let hist = { stack: [], i: -1 };
+  let histTimer = null;
+  let pending = false;
+  let typing = false;
 
   const $ = id => document.getElementById(id);
 
@@ -404,12 +2267,33 @@ if (typeof document !== 'undefined') {
     return e;
   }
 
-  const findBand = n => report.page.bands.find(b => b.name === n);
+  const curPage = () => report.pages[pg];
+  // objetos Raw soltos na página (fora das bandas) ficam numa banda virtual só para a seleção
+  const rawBand = () => ({ name: RAW_BAND, kind: 'Raw', virtual: true, height: 0, objects: curPage().rawObjects || [] });
+  const findBand = n => (n === RAW_BAND ? (curPage().rawObjects ? rawBand() : null) : curPage().bands.find(b => b.name === n));
   const selBand = () => (sel.band ? findBand(sel.band) : null);
+  const selBandReal = () => { const b = selBand(); return b && !b.virtual ? b : null; };
   const selObj = () => {
     const b = selBand();
     return b && sel.obj ? b.objects.find(o => o.name === sel.obj) : null;
   };
+  const selCtl = () => {
+    const f = curPage().kind === 'Dialog' && sel.ctl ? ctlFind(curPage(), sel.ctl) : null;
+    return f ? f.c : null;
+  };
+  const bandOf = o => curPage().bands.find(b => b.objects.includes(o)) || ((curPage().rawObjects || []).includes(o) ? rawBand() : undefined);
+  const isSel = o => sel.objs.includes(o);
+  const selObjs = () => sel.objs.filter(o => bandOf(o));
+  // seleção simples; sel.objs guarda as referências (a última é a principal: sel.obj)
+  function setSel(band, obj) {
+    const b = band ? findBand(band) : null;
+    const o = b && obj ? b.objects.find(x => x.name === obj) : null;
+    sel = { band, obj: o ? obj : null, objs: o ? [o] : [], ctl: null };
+  }
+  function setSelMany(objs) {
+    const last = objs[objs.length - 1];
+    sel = last ? { band: bandOf(last).name, obj: last.name, objs, ctl: null } : { band: sel.band, obj: null, objs: [], ctl: null };
+  }
 
   function saveDraft() {
     try { localStorage.setItem('ofr.draft', serialize(report)); } catch (e) { /* sem armazenamento */ }
@@ -420,7 +2304,73 @@ if (typeof document !== 'undefined') {
       return t ? normalizeReport(JSON.parse(t)) : null;
     } catch (e) { return null; }
   }
-  const changed = saveDraft;
+
+  // ----- histórico (desfazer/refazer): pilha de snapshots de serialize(report) -----
+  function updateHist() {
+    $('btn-undo').disabled = hist.i <= 0 && !pending;
+    $('btn-redo').disabled = hist.i >= hist.stack.length - 1;
+  }
+  function resetHist() {
+    clearTimeout(histTimer);
+    pending = false;
+    hist = { stack: [serialize(report)], i: 0 };
+    updateHist();
+  }
+  function flushSnap() {
+    clearTimeout(histTimer);
+    if (!pending) return;
+    pending = false;
+    const snap = serialize(report);
+    if (hist.stack[hist.i] !== snap) {
+      hist.stack.length = hist.i + 1;
+      hist.stack.push(snap);
+      if (hist.stack.length > 100) hist.stack.shift();
+      hist.i = hist.stack.length - 1;
+    }
+    updateHist();
+  }
+  // edição em campo de texto (typing) agrupa num snapshot só, depois de uma pausa ou no 'change'
+  // itens cujas props o painel edita; a foto anterior diz qual prop mudou e o extra homônimo sai
+  const extraSnap = new WeakMap();
+  const extraItems = () => (curPage() ? [report, curPage(), selBandReal(), selObj(), selCtl(), report.datasets[dsIndex]] : [report]).concat(report.connections).filter(Boolean);
+  function trackExtra() { extraItems().forEach(it => extraSnap.set(it, propSnap(it))); }
+  function syncExtra() { extraItems().forEach(it => extraSnap.set(it, dropChanged(it, extraSnap.get(it)))); }
+  function changed() {
+    syncExtra();
+    saveDraft();
+    pending = true;
+    if (typing) { clearTimeout(histTimer); histTimer = setTimeout(flushSnap, 600); updateHist(); } else flushSnap();
+  }
+  function changedSoft() {
+    typing = true;
+    changed();
+    typing = false;
+  }
+  function restore(i) {
+    const keep = { page: curPage().name, band: sel.band, objs: sel.objs.map(o => o.name), ctl: sel.ctl };
+    hist.i = i;
+    report = normalizeReport(JSON.parse(hist.stack[i]));
+    const k = report.pages.findIndex(p => p.name === keep.page);
+    pg = k >= 0 ? k : Math.min(pg, report.pages.length - 1);
+    const objs = [];
+    curPage().bands.map(b => b.objects).concat([curPage().rawObjects || []]).forEach(a => a.forEach(o => { if (keep.objs.includes(o.name)) objs.push(o); }));
+    setSelMany(objs);
+    if (!objs.length) sel.band = findBand(keep.band) ? keep.band : null;
+    if (keep.ctl && ctlFind(curPage(), keep.ctl)) sel.ctl = keep.ctl;
+    editing = null;
+    dsIndex = Math.max(0, Math.min(dsIndex, report.datasets.length - 1));
+    saveDraft();
+    renderAll();
+    updateHist();
+  }
+  function undo() {
+    flushSnap();
+    if (hist.i > 0) restore(hist.i - 1);
+  }
+  function redo() {
+    flushSnap();
+    if (hist.i < hist.stack.length - 1) restore(hist.i + 1);
+  }
 
   function showAviso(msg) {
     $('aviso-text').textContent = msg;
@@ -449,23 +2399,23 @@ if (typeof document !== 'undefined') {
 
   // ----- seleção e criação -----
   function select(band, obj) {
-    const diff = sel.band !== band || sel.obj !== obj;
-    sel = { band, obj };
+    const diff = sel.band !== band || sel.obj !== obj || sel.objs.length !== (obj ? 1 : 0) || !!sel.ctl;
+    setSel(band, obj);
     if (diff) { renderLeft(); renderCanvas(); renderProps(); }
   }
 
   function addObject(band, kind, left, top, text) {
     const o = makeObject(report, kind, left, top, text);
     band.objects.push(o);
-    sel = { band: band.name, obj: o.name };
+    setSel(band.name, o.name);
     changed();
     renderCanvas();
     renderProps();
   }
 
   function addObjectToSelected(kind, text) {
-    const b = selBand();
-    if (!b) { showAviso('Selecione uma banda antes de inserir um objeto.'); return; }
+    const b = selBandReal();
+    if (!b) { showAviso(t('ui.selecioneUmaBanda')); return; }
     hideAviso();
     addObject(b, kind, 0, 0, text);
   }
@@ -473,7 +2423,7 @@ if (typeof document !== 'undefined') {
   function addBand(kind) {
     const b = makeBand(report, kind);
     insertBand(report, b);
-    sel = { band: b.name, obj: null };
+    setSel(b.name, null);
     changed();
     renderLeft();
     renderCanvas();
@@ -481,13 +2431,13 @@ if (typeof document !== 'undefined') {
   }
 
   function addChild() {
-    const parent = selBand();
-    if (!parent) { showAviso('Selecione uma banda antes de criar a banda filha.'); return; }
+    const parent = selBandReal();
+    if (!parent) { showAviso(t('ui.selecioneUmaBanda2')); return; }
     hideAviso();
     const c = makeBand(report, 'Child');
     insertBand(report, c);
     parent.child = c.name;
-    sel = { band: c.name, obj: null };
+    setSel(c.name, null);
     changed();
     renderLeft();
     renderCanvas();
@@ -495,10 +2445,10 @@ if (typeof document !== 'undefined') {
   }
 
   function removeBand(b) {
-    if (b.objects.length && !confirm('Remover a banda ' + b.name + ' e seus ' + b.objects.length + ' objeto(s)?')) return;
-    report.page.bands.splice(report.page.bands.indexOf(b), 1);
-    report.page.bands.forEach(x => { if (x.child === b.name) x.child = null; });
-    sel = { band: null, obj: null };
+    if (b.objects.length && !confirm(t(t('ui.removerABanda'), b.name, b.objects.length))) return;
+    curPage().bands.splice(curPage().bands.indexOf(b), 1);
+    curPage().bands.forEach(x => { if (x.child === b.name) x.child = null; });
+    setSel(null, null);
     changed();
     renderLeft();
     renderCanvas();
@@ -506,44 +2456,331 @@ if (typeof document !== 'undefined') {
   }
 
   function removeObject(b, o) {
-    b.objects.splice(b.objects.indexOf(o), 1);
-    sel = { band: b.name, obj: null };
+    setSel(b.name, o.name);
+    removeSelected();
+  }
+
+  function removeSelected() {
+    const cc = selCtl();
+    if (cc) { removeControl(cc); return; }
+    const objs = selObjs();
+    if (!objs.length) return;
+    const band = sel.band;
+    objs.forEach(o => { const b = bandOf(o); b.objects.splice(b.objects.indexOf(o), 1); });
+    setSel(band === RAW_BAND ? null : band, null);
     changed();
     renderCanvas();
     renderProps();
   }
 
-  // ----- arrastos no canvas -----
-  function startMove(ev, b, o) {
-    select(b.name, o.name);
-    const s = { x: ev.clientX, y: ev.clientY, left: o.left, top: o.top };
-    const rect0 = areaEls.find(a => a.band === b).el.getBoundingClientRect();
+  // ----- controles de diálogo -----
+  function addControl(kind, left, top, parent) {
+    const p = curPage();
+    if (p.kind !== 'Dialog') { showAviso(t('ui.controlesSoEntram')); return null; }
+    hideAviso();
+    const n = 8 + (ctlAll(p.controls).length % 8) * 16;
+    const c = makeControl(report, kind, 0, 0);
+    placeControl(c, parent || p, left == null ? n : left, top == null ? n : top);
+    if (parent) (parent.children || (parent.children = [])).push(c); else p.controls.push(c);
+    setSel(null, null);
+    sel.ctl = c.name;
+    changed();
+    renderCanvas();
+    renderProps();
+    return c;
+  }
+
+  function removeControl(c) {
+    const f = ctlFind(curPage(), c.name);
+    f.list.splice(f.list.indexOf(c), 1);
+    if (f.parent && !f.list.length) delete f.parent.children;
+    setSel(null, null);
+    changed();
+    renderCanvas();
+    renderProps();
+  }
+
+  function selectCtl(name) {
+    if (sel.ctl === name) return;
+    setSel(null, null);
+    sel.ctl = name;
+    renderCanvas();
+    renderProps();
+  }
+
+  function startMoveCtl(ev, c) {
+    selectCtl(c.name);
+    const p = ctlFind(curPage(), c.name).parent || curPage(), s = { x: ev.clientX, y: ev.clientY, l: c.left, t: c.top };
     let moved = false;
     track(e => {
-      const dx = e.clientX - s.x;
-      const dy = e.clientY - s.y;
-      if (!moved && Math.hypot(dx, dy) < 3) return;
+      const dx = (e.clientX - s.x) / zoom, dy = (e.clientY - s.y) / zoom;
+      if (!moved && Math.hypot(dx, dy) * zoom < 3) return;
+      moved = true;
+      placeControl(c, p, s.l + dx, s.t + dy);
+      renderCanvas();
+    }, () => { if (moved) { changed(); renderProps(); } });
+  }
+
+  function startResizeCtl(ev, c, hnd) {
+    selectCtl(c.name);
+    const p = ctlFind(curPage(), c.name).parent || curPage(), s = { x: ev.clientX, y: ev.clientY, l: c.left, t: c.top, r: c.left + c.width, b: c.top + c.height };
+    track(e => {
+      resizeControl(c, p, hnd, s, (e.clientX - s.x) / zoom, (e.clientY - s.y) / zoom);
+      renderCanvas();
+    }, () => { changed(); renderProps(); });
+  }
+
+  // ----- clipboard interno -----
+  function copySel() {
+    const objs = selObjs();
+    if (!objs.length) return false;
+    clip = { n: 1, items: objs.map(o => ({ band: bandOf(o).name, obj: JSON.parse(JSON.stringify(o)) })) };
+    return true;
+  }
+  function cutSel() {
+    if (copySel()) removeSelected();
+  }
+  function afterPaste(made) {
+    setSelMany(made);
+    changed();
+    renderCanvas();
+    renderProps();
+  }
+  function pasteSel() {
+    if (!clip) return;
+    const target = selBandReal() || findBand(clip.items[0].band) || curPage().bands[0];
+    if (!target) { showAviso(t('ui.crieUmaBanda')); return; }
+    hideAviso();
+    afterPaste(pasteObjs(report, target, clip.items.map(i => i.obj), 8 * clip.n));
+    clip.n++;
+  }
+  function duplicateSel() {
+    const objs = selObjs();
+    const made = [];
+    curPage().bands.concat(curPage().rawObjects ? [rawBand()] : []).forEach(b => {
+      const mine = objs.filter(o => b.objects.includes(o));
+      if (mine.length) made.push(...pasteObjs(report, b, mine, 8));
+    });
+    if (made.length) afterPaste(made);
+  }
+  function toggleSel(o) {
+    setSelMany(isSel(o) ? sel.objs.filter(x => x !== o) : sel.objs.concat(o));
+    renderLeft();
+    renderCanvas();
+    renderProps();
+  }
+
+  // ----- páginas -----
+  function switchPage(i, band, obj, ctl) {
+    pg = i;
+    editing = null;
+    setSel(band || null, obj || null);
+    if (ctl) sel.ctl = ctl;
+    renderPageBar();
+    renderLeft();
+    renderCanvas();
+    renderProps();
+  }
+  function addPage(kind) {
+    pageMenu = false;
+    report.pages.push(kind === 'Dialog' ? newDialogPage(report) : newPage(report, curPage()));
+    changed();
+    switchPage(report.pages.length - 1);
+  }
+  function removePage(i) {
+    if (report.pages.length < 2) return;
+    const p = report.pages[i];
+    if (!confirm(t(t('ui.removerAPagina'), p.name, p.kind === 'Dialog' ? t(t('ui.0ControleS'), ctlAll(p.controls).length) : t(t('ui.0BandaS'), p.bands.length)))) return;
+    report.pages.splice(i, 1);
+    report.pages.forEach(pp => pp.bands.forEach(bb => bb.objects.forEach(oo => { if (oo.page === p.name) oo.page = null; })));
+    changed();
+    switchPage(Math.min(i, report.pages.length - 1));
+  }
+  function renderPageBar() {
+    const box = $('page-tabs');
+    box.textContent = '';
+    report.pages.forEach((p, i) => box.append(h('div', { class: 'ptab' + (i === pg ? ' selected' : '') },
+      h('button', { type: 'button', class: 'ptab-name', onclick: () => (i === pg ? select(null, null) : switchPage(i)) }, p.name),
+      report.pages.length > 1 ? h('button', { type: 'button', class: 'ptab-x', title: t('ui.removerPagina'), onclick: () => removePage(i) }, '\u00d7') : null)));
+    box.append(h('button', { type: 'button', class: 'ptab-add', title: t('ui.novaPagina'), onclick: () => { pageMenu = !pageMenu; renderPageBar(); } }, '+'));
+    if (pageMenu) box.append(
+      h('button', { type: 'button', class: 'ptab-add', title: t('ui.paginaDeRelatorio'), onclick: () => addPage('Report') }, t('err.relatorio')),
+      h('button', { type: 'button', class: 'ptab-add', title: t('ui.paginaDeDialogo'), onclick: () => addPage('Dialog') }, t('ui.dialogo')));
+  }
+
+  // ----- alinhamento e ordem -----
+  const ALIGN_BTNS = [['left', t('tbl.esquerda')], ['center', t('tbl.centro')], ['right', t('tbl.direita')], ['top', t('tbl.topo')], ['middle', t('tbl.meio')], ['bottom', t('tbl.base')]];
+  function objsAct(fn) {
+    fn(selObjs());
+    changed();
+    renderCanvas();
+    renderProps();
+  }
+  function orderAct(front) {
+    const os = selObjs();
+    objsAct(() => curPage().bands.forEach(b => {
+      const mine = os.filter(o => b.objects.includes(o));
+      if (mine.length) zOrder(b.objects, mine, front);
+    }));
+  }
+  function alignBar() {
+    const n = selObjs().length;
+    const btn = (label, fn, off, title) => h('button', { type: 'button', title, disabled: off, onclick: fn }, label);
+    const out = [];
+    if (n >= 2) {
+      out.push(
+        grp(t('ui.alinhar')),
+        h('div', { class: 'btn-grid' }, ALIGN_BTNS.map(a => btn(a[1], () => objsAct(os => alignObjs(os, a[0])), false, t('ui.alinhar2') + a[1].toLowerCase()))),
+        grp(t('ui.distribuirEIgualar')),
+        h('div', { class: 'btn-grid two' },
+          btn(t('ui.distribuirHoriz'), () => objsAct(os => distributeObjs(os, 'h')), n < 3, t('ui.espacoHorizontalIgual')),
+          btn(t('ui.distribuirVert'), () => objsAct(os => distributeObjs(os, 'v')), n < 3, t('ui.espacoVerticalIgual')),
+          btn(t('ui.mesmaLargura'), () => objsAct(os => sameSize(os, 'width')), false, t('ui.larguraDoPrimeiro')),
+          btn(t('ui.mesmaAltura'), () => objsAct(os => sameSize(os, 'height')), false, t('ui.alturaDoPrimeiro'))));
+    }
+    out.push(grp(t('ui.ordem')), h('div', { class: 'btn-grid two' },
+      btn(t('ui.trazerPFrente'), () => orderAct(true), false, t('ui.ultimaPosicaoNa')),
+      btn(t('ui.enviarPTras'), () => orderAct(false), false, t('ui.primeiraPosicaoNa'))));
+    return out;
+  }
+
+  // ----- zoom e réguas -----
+  function setZoom(z) {
+    zoom = z;
+    $('zoom').value = String(z);
+    renderCanvas();
+  }
+
+  function rulerSvg(w, hh, segs, vert) {
+    const mm = PX_PER_MM * zoom;
+    const T = 20;
+    let out = '<svg width="' + w + '" height="' + hh + '" fill="currentColor" stroke="currentColor" stroke-width="1">';
+    segs.forEach(g => {
+      for (let k = 0; k <= g.len; k++) {
+        const major = k % 10 === 0, half = k % 5 === 0;
+        if (!major && !(half ? mm >= 2 : mm >= 4)) continue;
+        const at = Math.round(g.o + k * mm) + 0.5;
+        if (at < 0 || at > (vert ? hh : w)) continue;
+        const l = major ? 12 : half ? 8 : 4;
+        out += vert ? '<line x1="' + (T - l) + '" y1="' + at + '" x2="' + T + '" y2="' + at + '"/>' : '<line x1="' + at + '" y1="' + (T - l) + '" x2="' + at + '" y2="' + T + '"/>';
+        if (major) out += vert ? '<text x="2" y="' + (at + 10) + '" stroke="none" font-size="9">' + k + '</text>' : '<text x="' + (at + 2) + '" y="9" stroke="none" font-size="9">' + k + '</text>';
+      }
+    });
+    return out + '</svg>';
+  }
+
+  function renderRulers() {
+    if (curPage().kind === 'Dialog') { $('ruler-h').innerHTML = ''; $('ruler-v').innerHTML = ''; return; }
+    const cv = $('canvas');
+    const W = cv.clientWidth || 0, H = cv.clientHeight || 0;
+    const hb = $('ruler-h').getBoundingClientRect(), vb = $('ruler-v').getBoundingClientRect();
+    const pr = $('page').getBoundingClientRect();
+    $('ruler-h').innerHTML = rulerSvg(W, 20, [{ o: pr.left - hb.left, len: Math.floor(contentWidth(curPage()) / PX_PER_MM) }], false);
+    $('ruler-v').innerHTML = rulerSvg(20, H, areaEls.map(a => ({ o: a.el.getBoundingClientRect().top - vb.top, len: Math.floor(a.band.height / PX_PER_MM) })), true);
+  }
+
+  // ----- árvore do relatório -----
+  function renderTree() {
+    const box = $('tree');
+    if (!box) return;
+    box.textContent = '';
+    box.append(h('h2', null, t('err.relatorio')));
+    report.pages.forEach((p, i) => {
+      box.append(h('div', { class: 'tree-item lvl0' + (i === pg && !sel.band && !sel.ctl ? ' selected' : ''), onclick: () => switchPage(i) }, p.name));
+      const ctlRows = (list, depth) => list.forEach(c => {
+        const it = h('div', {
+          class: 'tree-item lvl1' + (i === pg && sel.ctl === c.name ? ' selected' : ''),
+          onclick: () => (i === pg ? selectCtl(c.name) : switchPage(i, null, null, c.name)),
+        }, c.name);
+        it.style.paddingLeft = 16 + depth * 12 + 'px';
+        box.append(it);
+        ctlRows(c.children || [], depth + 1);
+      });
+      ctlRows(p.controls, 0);
+      p.bands.forEach(b => {
+        box.append(h('div', { class: 'tree-item lvl1' + (i === pg && sel.band === b.name && !sel.obj ? ' selected' : ''), onclick: () => switchPage(i, b.name, null) }, b.name));
+        b.objects.forEach(o => box.append(h('div', {
+          class: 'tree-item lvl2' + (i === pg && isSel(o) ? ' selected' : ''),
+          onclick: ev => (ev.shiftKey && i === pg ? toggleSel(o) : switchPage(i, b.name, o.name)),
+        }, o.name)));
+      });
+      (p.rawObjects || []).forEach(o => box.append(h('div', {
+        class: 'tree-item lvl1' + (i === pg && isSel(o) ? ' selected' : ''),
+        onclick: ev => (ev.shiftKey && i === pg ? toggleSel(o) : switchPage(i, RAW_BAND, o.name)),
+      }, o.name)));
+    });
+  }
+
+  // ----- arrastos no canvas (deltas do mouse divididos pelo zoom) -----
+  function startMove(ev, b, o) {
+    if (!(isSel(o) && sel.objs.length > 1)) select(b.name, o.name);
+    const items = selObjs().map(x => ({ o: x, left: x.left, top: x.top }));
+    const multi = items.length > 1;
+    const s = { x: ev.clientX, y: ev.clientY };
+    const a0 = areaEls.find(a => a.band === b);
+    const rect0 = a0 && a0.el.getBoundingClientRect();
+    let moved = false;
+    track(e => {
+      const dx = (e.clientX - s.x) / zoom;
+      const dy = (e.clientY - s.y) / zoom;
+      if (!moved && Math.hypot(dx, dy) * zoom < 3) return;
       if (!moved) { moved = true; $('canvas').classList.add('dragging'); }
-      o.left = Math.max(0, snap(s.left + dx));
-      o.top = snap(s.top + dy);
+      items.forEach(it => { it.o.left = Math.max(0, snap(it.left + dx)); it.o.top = snap(it.top + dy); });
       renderCanvas();
     }, e => {
       $('canvas').classList.remove('dragging');
-      if (!moved) return;
-      const target = areaEls.find(a => {
+      if (!moved) { if (multi) select(b.name, o.name); return; }
+      const target = multi || !a0 ? null : areaEls.find(a => {
         const r = a.el.getBoundingClientRect();
         return e.clientY >= r.top && e.clientY < r.bottom;
       });
       if (target && target.band !== b) {
         const r = target.el.getBoundingClientRect();
-        o.top = Math.max(0, snap(rect0.top + o.top - r.top));
+        o.top = Math.max(0, snap(o.top + (rect0.top - r.top) / zoom));
         b.objects.splice(b.objects.indexOf(o), 1);
         target.band.objects.push(o);
-        sel = { band: target.band.name, obj: o.name };
+        setSel(target.band.name, o.name);
       } else {
-        o.top = Math.max(0, o.top);
+        items.forEach(it => { it.o.top = Math.max(0, it.o.top); });
       }
       changed();
+      renderCanvas();
+      renderProps();
+    });
+  }
+
+  // retângulo de seleção em área vazia de banda; Shift soma à seleção atual
+  function startMarquee(ev, b) {
+    ev.preventDefault();
+    const base = ev.shiftKey ? sel.objs.slice() : [];
+    if (!ev.shiftKey) select(b.name, null);
+    const page = $('page');
+    const box = h('div', { class: 'marquee' });
+    const x0 = ev.clientX, y0 = ev.clientY;
+    let rc = null;
+    track(e => {
+      if (!rc && Math.hypot(e.clientX - x0, e.clientY - y0) < 3) return;
+      if (!rc) page.append(box);
+      rc = { l: Math.min(x0, e.clientX), t: Math.min(y0, e.clientY), r: Math.max(x0, e.clientX), b: Math.max(y0, e.clientY) };
+      const pr = page.getBoundingClientRect();
+      box.style.left = (rc.l - pr.left) / zoom + 'px';
+      box.style.top = (rc.t - pr.top) / zoom + 'px';
+      box.style.width = (rc.r - rc.l) / zoom + 'px';
+      box.style.height = (rc.b - rc.t) / zoom + 'px';
+    }, () => {
+      box.remove();
+      if (!rc) return;
+      const hits = base;
+      areaEls.forEach(a => {
+        const ar = a.el.getBoundingClientRect();
+        a.band.objects.forEach(o => {
+          const l = ar.left + o.left * zoom, t = ar.top + o.top * zoom;
+          if (l < rc.r && l + o.width * zoom > rc.l && t < rc.b && t + o.height * zoom > rc.t && !hits.includes(o)) hits.push(o);
+        });
+      });
+      if (!hits.length) return;
+      setSelMany(hits);
+      renderLeft();
       renderCanvas();
       renderProps();
     });
@@ -554,8 +2791,8 @@ if (typeof document !== 'undefined') {
     const s = { x: ev.clientX, y: ev.clientY, l: o.left, t: o.top, r: o.left + o.width, b: o.top + o.height };
     const minH = o.kind === 'Line' ? 0 : GRID;
     track(e => {
-      const dx = e.clientX - s.x;
-      const dy = e.clientY - s.y;
+      const dx = (e.clientX - s.x) / zoom;
+      const dy = (e.clientY - s.y) / zoom;
       let l = s.l, t = s.t, r = s.r, bt = s.b;
       if (hnd.includes('w')) l = Math.max(0, snap(s.l + dx));
       if (hnd.includes('e')) r = snap(s.r + dx);
@@ -573,7 +2810,7 @@ if (typeof document !== 'undefined') {
     select(b.name, null);
     const s = { y: ev.clientY, h: b.height };
     track(e => {
-      b.height = Math.max(8, snap(s.h + e.clientY - s.y));
+      b.height = Math.max(8, snap(s.h + (e.clientY - s.y) / zoom));
       renderCanvas();
     }, () => { changed(); renderProps(); });
   }
@@ -584,8 +2821,8 @@ if (typeof document !== 'undefined') {
     dragData = null;
     if (!d) return;
     const rc = area.getBoundingClientRect();
-    const x = Math.max(0, snap(ev.clientX - rc.left));
-    const y = Math.max(0, snap(ev.clientY - rc.top));
+    const x = Math.max(0, snap((ev.clientX - rc.left) / zoom));
+    const y = Math.max(0, snap((ev.clientY - rc.top) / zoom));
     if (d.t === 'field') addObject(b, 'Memo', x, y, '[' + d.ds + '."' + d.field + '"]');
     else addObject(b, d.kind, x, y);
   }
@@ -629,17 +2866,18 @@ if (typeof document !== 'undefined') {
   }
 
   function objEl(b, o) {
-    const selected = sel.band === b.name && sel.obj === o.name;
-    const e = h('div', { class: 'obj ' + o.kind.toLowerCase() + (selected ? ' selected' : '') });
+    const selected = isSel(o);
+    const e = h('div', { class: 'obj ' + o.kind.toLowerCase() + (o.kind === 'SysMemo' ? ' memo' : '') + (o.visible ? '' : ' off') + (selected ? ' selected' : '') });
     e.style.left = o.left + 'px';
     e.style.top = o.top + 'px';
     e.style.width = o.width + 'px';
     e.style.height = o.height + 'px';
-    if (o.kind !== 'Line' && o.kind !== 'Shape') {
+    if (o.kind !== 'Line' && o.kind !== 'Shape' && o.kind !== 'Raw') {
       if (o.fill) e.style.background = o.fill;
       cssBorder(e, o.border);
     }
-    if (o.kind === 'Memo') {
+    if (o.kind === 'Gradient') e.style.background = gradientCss(o);
+    if (MEMO_KINDS.includes(o.kind)) {
       const f = o.font;
       Object.assign(e.style, {
         fontFamily: '"' + f.name + '", sans-serif',
@@ -648,6 +2886,11 @@ if (typeof document !== 'undefined') {
         fontStyle: f.italic ? 'italic' : 'normal',
         color: f.color,
         textAlign: o.align.toLowerCase(),
+        textDecoration: [f.underline ? 'underline' : '', f.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none',
+        letterSpacing: o.charSpacing + 'px',
+        lineHeight: o.lineSpacing ? 'calc(1.15em + ' + o.lineSpacing + 'px)' : '',
+        boxShadow: o.shadow ? o.shadow + 'px ' + o.shadow + 'px 0 #000' : 'none',
+        writingMode: o.rotation === 90 || o.rotation === 270 ? 'vertical-rl' : 'horizontal-tb',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: { Top: 'flex-start', Center: 'center', Bottom: 'flex-end' }[o.valign],
@@ -673,24 +2916,37 @@ if (typeof document !== 'undefined') {
         setTimeout(() => { ta.focus(); ta.select(); }, 0);
         return e;
       }
-      e.textContent = o.text;
+      if (o.rotation === 180 || o.rotation === 270) {
+        const sp = h('span', null, o.text);
+        sp.style.display = 'inline-block';
+        sp.style.transform = 'rotate(180deg)';
+        e.append(sp);
+      } else e.textContent = o.text;
       e.addEventListener('dblclick', () => { editing = o.name; renderCanvas(); });
     } else if (o.kind === 'Line') {
       // Igual ao fr3: horizontal na borda de cima se largura >= altura, senão vertical na borda esquerda.
       const bd = o.border;
       const q = bd.style === 'Double' ? bd.width * 1.5 : bd.width / 2;
       const horiz = o.width >= o.height;
-      const x2 = horiz ? o.width : q, y2 = horiz ? q : o.height;
-      const tag = a => '<line x1="' + (horiz ? 0 : q) + '" y1="' + (horiz ? q : 0) + '" x2="' + x2 + '" y2="' + y2 + '" ' + a + '/>';
-      e.innerHTML = '<svg width="' + Math.max(o.width, 1) + '" height="' + Math.max(o.height, 1) + '" style="overflow:visible">' + svgStroke(tag, bd, null) + '</svg>';
+      let x1 = horiz ? 0 : q, y1 = horiz ? q : 0, x2 = horiz ? o.width : q, y2 = horiz ? q : o.height;
+      if (o.diagonal) { x1 = 0; y1 = 0; x2 = o.width; y2 = o.height; }
+      const mk = 'ar' + o.name;
+      const mattr = (o.arrowStart ? ' marker-start="url(#' + mk + ')"' : '') + (o.arrowEnd ? ' marker-end="url(#' + mk + ')"' : '');
+      const defs = mattr ? '<defs><marker id="' + mk + '" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10z" fill="' + bd.color + '"/></marker></defs>' : '';
+      const tag = a => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" ' + a + mattr + '/>';
+      e.innerHTML = '<svg width="' + Math.max(o.width, 1) + '" height="' + Math.max(o.height, 1) + '" style="overflow:visible">' + defs + svgStroke(tag, bd, null) + '</svg>';
     } else if (o.kind === 'Shape') {
       const bd = o.border;
       const q = bd.style === 'Double' ? bd.width * 1.5 : bd.width / 2;
       e.innerHTML = '<svg width="' + Math.max(o.width, 1) + '" height="' + Math.max(o.height, 1) + '">' + svgStroke(shapeTag(o, q), bd, o.fill) + '</svg>';
+    } else if (o.kind === 'Picture' && o.image) {
+      const img = h('img', { src: o.image, draggable: false });
+      img.style.objectFit = o.stretched ? (o.keepAspect ? 'contain' : 'fill') : 'none';
+      e.append(img);
     } else if (o.kind === 'Picture') {
       const ico = h('span', { class: 'pic-ico' });
       ico.innerHTML = ICON_IMG;
-      e.append(ico, h('span', null, 'Imagem'), o.field ? h('span', { class: 'pic-field' }, (o.dataset ? o.dataset + '.' : '') + o.field) : null);
+      e.append(ico, h('span', null, t('tbl.imagem')), o.field ? h('span', { class: 'pic-field' }, (o.dataset ? o.dataset + '.' : '') + o.field) : null);
     } else if (o.kind === 'CheckBox') {
       const glyph = o.checked ? CHECK_GLYPH[o.checkStyle] : '';
       const box = h('div', { class: 'cb-box' }, glyph);
@@ -698,72 +2954,172 @@ if (typeof document !== 'undefined') {
       e.append(box);
     } else if (o.kind === 'Barcode') {
       e.append(h('div', { class: 'bc-bars' }), o.showText ? h('div', { class: 'bc-text' }, o.text) : null);
+    } else if (o.kind === 'Rich') {
+      Object.assign(e.style, { fontFamily: '"' + o.font.name + '", sans-serif', fontSize: o.font.size + 'pt', color: o.font.color });
+      e.textContent = rtfText(o.text);
+    } else if (o.kind === 'Raw') {
+      e.append(h('span', { class: 'raw-cls' }, rawClass(o)), h('span', { class: 'raw-name' }, o.name));
+    } else if (o.kind === 'SubReport') {
+      e.textContent = t(t('ui.subreport0'), o.page || t(t('ui.semPagina')));
+    } else if (o.kind === 'CrossTab') {
+      const rf = o.rowFields, cf = o.columnFields, ce = o.cellFields;
+      const cells = [['', cf[0] || t('ui.coluna'), cf[1] || '\u2026'], [rf[0] || t('tbl.linha'), ce[0] || t('tbl.valor'), ce[1] || ce[0] || t('tbl.valor')], [rf[1] || '\u2026', ce[0] || t('tbl.valor'), ce[1] || ce[0] || t('tbl.valor')]];
+      e.append(h('div', { class: 'cx-grid' }, cells.flat().map((t, i) => h('div', { class: i < 3 || i % 3 === 0 ? 'cx-head' : null }, t))));
     }
-    if (selected) ['nw', 'ne', 'sw', 'se'].forEach(k => e.append(h('div', { class: 'handle', 'data-h': k })));
+    if (selected && sel.objs.length === 1) ['nw', 'ne', 'sw', 'se'].forEach(k => e.append(h('div', { class: 'handle', 'data-h': k })));
     e.addEventListener('pointerdown', ev => {
       if (ev.button !== 0) return;
       const hnd = ev.target.getAttribute && ev.target.getAttribute('data-h');
       if (hnd) startResize(ev, b, o, hnd);
+      else if (ev.shiftKey) { ev.preventDefault(); toggleSel(o); }
       else startMove(ev, b, o);
     });
     return e;
   }
 
+  function ctlEl(c) {
+    const selected = sel.ctl === c.name;
+    const e = h('div', { class: 'ctl ' + c.kind.toLowerCase() + (selected ? ' selected' : '') });
+    Object.assign(e.style, { left: c.left + 'px', top: c.top + 'px', width: c.width + 'px', height: c.height + 'px' });
+    if (c.kind === 'CheckBox') e.append(h('span', { class: 'ctl-box' }, c.checked ? '\u2713' : ''), h('span', { class: 'ctl-text' }, c.caption));
+    else if (c.kind === 'ComboBox') e.append(h('span', { class: 'ctl-text' }, c.text || c.items[0] || ''), h('span', { class: 'ctl-arrow' }, '\u25be'));
+    else if (c.kind === 'DateEdit') e.append(h('span', { class: 'ctl-text' }, c.text), h('span', { class: 'ctl-arrow' }, '\u25a4'));
+    else if (c.kind === 'GroupBox') e.append(h('span', { class: 'ctl-legend' }, c.caption));
+    else if (c.kind === 'Custom') e.append(h('span', { class: 'ctl-cls' }, c.class || 'Custom'), h('span', { class: 'ctl-text' }, c.caption));
+    else e.append(h('span', { class: 'ctl-text' }, c.kind === 'Edit' ? c.text : c.caption));
+    (c.children || []).forEach(k => e.append(ctlEl(k)));
+    if (c.kind === 'GroupBox') {
+      e.addEventListener('dragover', ev => { ev.preventDefault(); ev.stopPropagation(); ev.dataTransfer.dropEffect = 'copy'; });
+      e.addEventListener('drop', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const d = dragData;
+        dragData = null;
+        if (!d || d.t !== 'ctl') return;
+        const rc = e.getBoundingClientRect();
+        addControl(d.kind, (ev.clientX - rc.left) / zoom - e.clientLeft, (ev.clientY - rc.top) / zoom - e.clientTop, c);
+      });
+    }
+    if (selected) ['nw', 'ne', 'sw', 'se'].forEach(k => e.append(h('div', { class: 'handle', 'data-h': k })));
+    e.addEventListener('pointerdown', ev => {
+      if (ev.button !== 0) return;
+      ev.stopPropagation();
+      const hnd = ev.target.getAttribute && ev.target.getAttribute('data-h');
+      if (hnd) startResizeCtl(ev, c, hnd);
+      else startMoveCtl(ev, c);
+    });
+    return e;
+  }
+
+  function renderDialog(p) {
+    const body = h('div', { class: 'dlg-body' });
+    body.style.height = p.height + 'px';
+    body.addEventListener('pointerdown', ev => { if (ev.target === body && ev.button === 0) select(null, null); });
+    body.addEventListener('dragover', ev => { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; });
+    body.addEventListener('drop', ev => {
+      ev.preventDefault();
+      const d = dragData;
+      dragData = null;
+      if (!d || d.t !== 'ctl') return;
+      const rc = body.getBoundingClientRect();
+      addControl(d.kind, (ev.clientX - rc.left) / zoom, (ev.clientY - rc.top) / zoom);
+    });
+    p.controls.forEach(c => body.append(ctlEl(c)));
+    $('page').append(h('div', { class: 'dlg-title' }, h('span', null, p.caption || p.name), h('span', { class: 'dlg-x' }, '\u00d7')), body);
+  }
+
   function renderCanvas() {
     const page = $('page');
     page.textContent = '';
-    page.style.width = contentWidth(report) + 'px';
-    page.style.minHeight = contentHeight(report) + 'px';
+    const p = curPage();
+    page.style.zoom = String(zoom);
+    if (p.kind === 'Dialog') {
+      page.className = 'dialog';
+      Object.assign(page.style, { width: p.width + 'px', minHeight: '', backgroundImage: '', backgroundPosition: '' });
+      areaEls = [];
+      renderDialog(p);
+      renderRulers();
+      return;
+    }
+    page.className = '';
+    page.style.width = contentWidth(p) + 'px';
+    page.style.minHeight = contentHeight(p) + 'px';
+    page.style.backgroundImage = p.background ? 'url(' + p.background + ')' : '';
+    page.style.backgroundRepeat = 'no-repeat';
+    page.style.backgroundPosition = p.background ? -Math.round(p.margins.left * PX_PER_MM) + 'px ' + -Math.round(p.margins.top * PX_PER_MM) + 'px' : '';
     areaEls = [];
-    report.page.bands.forEach(b => {
+    p.bands.forEach(b => {
       const strip = h('div', {
         class: 'band-strip' + (sel.band === b.name ? ' active' : '') + (sel.band === b.name && !sel.obj ? ' selected' : ''),
         onpointerdown: () => select(b.name, null),
       }, h('span', null, BAND_LABEL[b.kind]), h('span', { class: 'band-name' }, b.name), b.dataset ? h('span', { class: 'band-ds' }, b.dataset) : null, b.child ? h('span', { class: 'band-ds' }, '\u2192 ' + b.child) : null);
       const area = h('div', { class: 'band-area' });
       area.style.height = b.height + 'px';
-      area.addEventListener('pointerdown', ev => { if (ev.target === area) select(b.name, null); });
+      area.addEventListener('pointerdown', ev => { if (ev.target === area && ev.button === 0) startMarquee(ev, b); });
       area.addEventListener('dragover', ev => { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; });
       area.addEventListener('drop', ev => dropOnBand(ev, b, area));
       b.objects.forEach(o => area.append(objEl(b, o)));
-      const handle = h('div', { class: 'band-handle', title: 'Altura da banda', onpointerdown: ev => startBandResize(ev, b) });
+      const handle = h('div', { class: 'band-handle', title: t('ui.alturaDaBanda'), onpointerdown: ev => startBandResize(ev, b) });
       page.append(h('div', { class: 'band' }, strip, area, handle));
       areaEls.push({ band: b, el: area });
     });
+    if (p.rawObjects && p.rawObjects.length) {
+      const layer = h('div', { class: 'raw-layer' });
+      const vb = rawBand();
+      p.rawObjects.forEach(o => layer.append(objEl(vb, o)));
+      page.append(layer);
+    }
+    renderRulers();
   }
 
   // ----- coluna esquerda -----
   function renderLeft() {
     const box = $('left');
     box.textContent = '';
+    if (curPage().kind === 'Dialog') {
+      box.append(
+        h('section', null, h('h2', null, t('ui.controles')), h('div', { class: 'btn-col' }, CONTROL_KINDS.map(k => h('button', {
+          type: 'button',
+          class: 'tool',
+          draggable: true,
+          title: t('ui.arrasteParaO'),
+          ondragstart: e => { dragData = { t: 'ctl', kind: k }; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'copy'; },
+          onclick: () => addControl(k),
+        }, CONTROL_LABEL[k])))),
+        h('section', { id: 'tree' }));
+      renderTree();
+      return;
+    }
     const tools = OBJ_KINDS.map(k => h('button', {
       type: 'button',
       class: 'tool',
       draggable: true,
-      title: 'Arraste para uma banda ou clique para inserir na banda selecionada',
+      title: t('ui.arrasteParaUma'),
       ondragstart: e => { dragData = { t: 'tool', kind: k }; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'copy'; },
       onclick: () => addObjectToSelected(k),
     }, OBJ_LABEL[k]));
     const bands = BAND_ORDER.filter(k => k !== 'Child').map(k => h('button', {
       type: 'button',
-      disabled: SINGLE_BANDS.includes(k) && report.page.bands.some(b => b.kind === k),
+      disabled: SINGLE_BANDS.includes(k) && curPage().bands.some(b => b.kind === k),
       onclick: () => addBand(k),
     }, BAND_LABEL[k]));
-    bands.push(h('button', { type: 'button', id: 'btn-child', disabled: !selBand(), title: 'Cria uma banda filha e a liga à banda selecionada', onclick: addChild }, BAND_LABEL.Child));
+    bands.push(h('button', { type: 'button', id: 'btn-child', disabled: !selBandReal(), title: t('ui.criaUmaBanda'), onclick: addChild }, BAND_LABEL.Child));
     const tree = report.datasets.length ? report.datasets.map(d => h('div', null,
       h('div', { class: 'tree-ds' }, d.name),
       d.fields.length ? d.fields.map(f => h('div', {
         class: 'tree-field',
         draggable: true,
-        title: 'Arraste para uma banda',
+        title: t('ui.arrasteParaUma2'),
         ondragstart: e => { dragData = { t: 'field', ds: d.name, field: f }; e.dataTransfer.setData('text/plain', f); e.dataTransfer.effectAllowed = 'copy'; },
         onclick: () => addObjectToSelected('Memo', '[' + d.name + '."' + f + '"]'),
-      }, f)) : h('div', { class: 'muted' }, 'Sem campos'))) : h('div', { class: 'muted' }, 'Nenhum dataset');
+      }, f)) : h('div', { class: 'muted' }, t('ui.semCampos')))) : h('div', { class: 'muted' }, t('ui.nenhumDataset'));
     box.append(
-      h('section', null, h('h2', null, 'Objetos'), h('div', { class: 'btn-col' }, tools)),
-      h('section', null, h('h2', null, 'Adicionar banda'), h('div', { class: 'btn-col' }, bands)),
-      h('section', null, h('h2', null, 'Campos'), tree),
+      h('section', null, h('h2', null, t('ui.objetos')), h('div', { class: 'btn-col' }, tools)),
+      h('section', null, h('h2', null, t('ui.adicionarBanda')), h('div', { class: 'btn-col' }, bands)),
+      h('section', null, h('h2', null, t('ui.campos')), tree),
+      h('section', { id: 'tree' }),
     );
+    renderTree();
   }
 
   // ----- editor de expressão (ƒx) -----
@@ -782,7 +3138,7 @@ if (typeof document !== 'undefined') {
     const item = (label, text, caret, sub, tip) => h('button', { type: 'button', class: 'item', title: tip || text, onclick: () => put(text, caret) },
       h('span', { class: 'mono' }, label), sub ? h('span', { class: 'muted' }, sub) : null);
     const fields = report.datasets.length ? report.datasets.map(d => h('div', null, h('div', { class: 'tree-ds' }, d.name),
-      d.fields.length ? d.fields.map(f => item(f, exprField(mode, d.name, f))) : h('div', { class: 'muted' }, 'Sem campos'))) : h('div', { class: 'muted' }, 'Nenhum dataset');
+      d.fields.length ? d.fields.map(f => item(f, exprField(mode, d.name, f))) : h('div', { class: 'muted' }, t('ui.semCampos')))) : h('div', { class: 'muted' }, t('ui.nenhumDataset'));
     const vars = SYSTEM_VARS.concat(report.variables.map(v => v.name)).map(v => item(v, exprVar(mode, v)));
     const funcs = FR3_FUNCS.map(g => h('div', null, h('div', { class: 'tree-ds' }, g[0]), g[1].map(f => {
       const t = exprFunc(mode, f);
@@ -790,15 +3146,15 @@ if (typeof document !== 'undefined') {
     })));
     const close = () => { dlg.close(); dlg.remove(); };
     dlg.append(
-      h('h2', null, 'Editor de expressão'),
+      h('h2', null, t('props.editorDeExpressao')),
       area,
       h('div', { class: 'expr-cols' },
-        h('div', null, h('h2', null, 'Campos'), fields),
-        h('div', null, h('h2', null, 'Variáveis'), vars),
-        h('div', null, h('h2', null, 'Funções'), funcs)),
+        h('div', null, h('h2', null, t('ui.campos')), fields),
+        h('div', null, h('h2', null, t('props.variaveis')), vars),
+        h('div', null, h('h2', null, t('props.funcoes')), funcs)),
       h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'primary', onclick: () => { apply(area.value); close(); } }, 'Aplicar'),
-        h('button', { type: 'button', onclick: close }, 'Cancelar')));
+        h('button', { type: 'button', class: 'primary', onclick: () => { apply(area.value); close(); } }, t('props.aplicar')),
+        h('button', { type: 'button', onclick: close }, t('props.cancelar'))));
     dlg.addEventListener('cancel', () => dlg.remove());
     document.body.append(dlg);
     dlg.showModal();
@@ -833,8 +3189,8 @@ if (typeof document !== 'undefined') {
     }));
   }
 
-  function nameField(target, isBand) {
-    return row('Nome', h('input', {
+  function nameField(target, kind) {
+    return row(t('err.nome'), h('input', {
       type: 'text',
       value: target.name,
       spellcheck: false,
@@ -845,12 +3201,16 @@ if (typeof document !== 'undefined') {
         const ok = NAME_RE.test(v) && !taken.has(v);
         e.target.classList.toggle('invalid', !ok);
         if (!ok) return;
-        if (isBand) {
+        if (kind === 'band') {
           sel.band = v;
-          report.page.bands.forEach(x => { if (x.child === target.name) x.child = v; });
-        } else sel.obj = v;
+          curPage().bands.forEach(x => { if (x.child === target.name) x.child = v; });
+        } else if (kind === 'obj') sel.obj = v;
+        else if (kind === 'ctl') sel.ctl = v;
+        else if (kind === 'page') report.pages.forEach(pp => pp.bands.forEach(bb => bb.objects.forEach(oo => { if (oo.page === target.name) oo.page = v; })));
         target.name = v;
         edited();
+        if (kind === 'page') renderPageBar();
+        renderTree();
       },
     }));
   }
@@ -861,7 +3221,7 @@ if (typeof document !== 'undefined') {
   // texto/expressão com botão ƒx; kind 'area' ou 'input'
   function exprRow(label, obj, key, mode, area) {
     const ctl = h(area ? 'textarea' : 'input', { type: area ? null : 'text', rows: area ? 3 : null, value: obj[key] == null ? '' : obj[key], spellcheck: false, oninput: e => { obj[key] = (mode === 'group' && !e.target.value) ? null : e.target.value; edited(); } });
-    const fx = h('button', { type: 'button', class: 'fx', title: 'Editor de expressão', onclick: () => openExpr(ctl, mode, v => { ctl.value = v; obj[key] = v; edited(); }) }, 'ƒx');
+    const fx = h('button', { type: 'button', class: 'fx', title: t('props.editorDeExpressao'), onclick: () => openExpr(ctl, mode, v => { ctl.value = v; obj[key] = v; edited(); }) }, 'ƒx');
     return rowd(label, h('div', { class: 'with-fx' }, ctl, fx));
   }
 
@@ -872,7 +3232,7 @@ if (typeof document !== 'undefined') {
       type: 'checkbox',
       checked: obj[key] == null,
       onchange: e => { obj[key] = e.target.checked ? null : color.value; color.disabled = e.target.checked; edited(); },
-    }), 'Sem cor');
+    }), t('props.semCor'));
     return rowd(label, h('div', { class: 'with-fx' }, color, none));
   }
 
@@ -883,9 +3243,9 @@ if (typeof document !== 'undefined') {
   function strokeFields(o) {
     const bd = o.border;
     return [
-      numField('Largura', bd, 'width', 0.5, 0.5),
-      colorField('Cor', bd, 'color', v => { o.font.color = v; }),
-      row('Estilo', selectEl(BORDER_STYLES, bd.style, v => { bd.style = v; edited(); })),
+      numField(t('ui.largura'), bd, 'width', 0.5, 0.5),
+      colorField(t('props.cor'), bd, 'color', v => { if (o.font) o.font.color = v; }),
+      row(t('props.estilo'), selectEl(BORDER_STYLES, bd.style, v => { bd.style = v; edited(); })),
     ];
   }
 
@@ -893,11 +3253,11 @@ if (typeof document !== 'undefined') {
     const bd = o.border;
     const all = v => { BORDER_SIDES.forEach(s => { bd.lines[s[0]] = v; }); edited(); renderProps(); };
     return [
-      grp('Borda'),
+      grp(t('props.borda')),
       h('div', { class: 'checks' }, BORDER_SIDES.map(s => chk(s[1], bd.lines, s[0]))),
       h('div', { class: 'actions tight' },
-        h('button', { type: 'button', onclick: () => all(true) }, 'Todas'),
-        h('button', { type: 'button', onclick: () => all(false) }, 'Nenhuma')),
+        h('button', { type: 'button', onclick: () => all(true) }, t('props.todas')),
+        h('button', { type: 'button', onclick: () => all(false) }, t('props.nenhuma'))),
       ...strokeFields(o),
     ];
   }
@@ -908,15 +3268,15 @@ if (typeof document !== 'undefined') {
     if (o.field && !fields.includes(o.field)) fields.push(o.field);
     return [
       row('Dataset', selectEl([['', '(nenhum)']].concat(report.datasets.map(d => [d.name, d.name])), o.dataset, v => { o.dataset = v || null; o.field = null; edited(); renderProps(); })),
-      row('Campo', selectEl([['', '(nenhum)']].concat(fields.map(f => [f, f])), o.field, v => { o.field = v || null; edited(); })),
+      row(t('tbl.campo'), selectEl([['', '(nenhum)']].concat(fields.map(f => [f, f])), o.field, v => { o.field = v || null; edited(); })),
     ];
   }
 
   function formatGroup(o) {
     const fm = o.format;
     const idx = fm ? FORMAT_PRESETS.findIndex(p => p[2] === fm.kind && p[3] === fm.formatStr) : -1;
-    const opts = [['', '(nenhum)']].concat(FORMAT_PRESETS.map((p, i) => [String(i), p[0] + ': ' + p[1]]), [['custom', 'Personalizado']]);
-    const out = [grp('Formato'), row('Formato', selectEl(opts, !fm ? '' : idx >= 0 ? String(idx) : 'custom', v => {
+    const opts = [['', '(nenhum)']].concat(FORMAT_PRESETS.map((p, i) => [String(i), p[0] + ': ' + p[1]]), [['custom', t('props.personalizado')]]);
+    const out = [grp(t('props.formato')), row(t('props.formato'), selectEl(opts, !fm ? '' : idx >= 0 ? String(idx) : 'custom', v => {
       if (v === '') o.format = null;
       else if (v === 'custom') o.format = { kind: fm ? fm.kind : 'Numeric', formatStr: fm ? fm.formatStr : '' };
       else o.format = { kind: FORMAT_PRESETS[+v][2], formatStr: FORMAT_PRESETS[+v][3] };
@@ -925,88 +3285,355 @@ if (typeof document !== 'undefined') {
     }))];
     if (fm && idx < 0) {
       out.push(
-        row('Tipo', selectEl(FORMAT_KINDS.map(k => [k, k]), fm.kind, v => { fm.kind = v; edited(); })),
-        row('Máscara', h('input', { type: 'text', class: 'mono', value: fm.formatStr, spellcheck: false, oninput: e => { fm.formatStr = e.target.value; edited(); } })));
+        row(t('err.tipo'), selectEl(FORMAT_KINDS.map(k => [k, k]), fm.kind, v => { fm.kind = v; edited(); })),
+        row(t('props.mascara'), h('input', { type: 'text', class: 'mono', value: fm.formatStr, spellcheck: false, oninput: e => { fm.formatStr = e.target.value; edited(); } })));
     }
     return out;
   }
 
   function highlightGroup(o) {
     const hl = o.highlight;
-    const out = [grp('Destaque'), h('label', { class: 'check' }, h('input', {
+    const out = [grp(t('props.destaque')), h('label', { class: 'check' }, h('input', {
       type: 'checkbox',
       checked: !!hl,
       onchange: e => { o.highlight = e.target.checked ? { condition: '', fontColor: '#ff0000', fill: null, bold: false } : null; edited(); renderProps(); },
-    }), 'Destaque condicional')];
+    }), t('props.destaqueCondicional'))];
     if (hl) {
-      out.push(exprRow('Condição', hl, 'condition', 'expr', true), colorField('Cor da fonte', hl, 'fontColor'), optColor('Fundo', hl, 'fill'), h('div', { class: 'checks' }, chk('Negrito', hl, 'bold')));
+      out.push(exprRow(t('props.condicao'), hl, 'condition', 'expr', true), colorField(t('props.corDaFonte'), hl, 'fontColor'), optColor(t('props.fundo'), hl, 'fill'), h('div', { class: 'checks' }, chk(t('props.negrito'), hl, 'bold')));
     }
     return out;
+  }
+
+  const optText = (label, obj, key, ph) => row(label, h('input', { type: 'text', value: obj[key] == null ? '' : obj[key], placeholder: ph, spellcheck: false, oninput: e => { obj[key] = e.target.value || null; edited(); } }));
+
+  const optNum = (label, obj, key, ph) => row(label, h('input', {
+    type: 'number',
+    min: 0,
+    step: 1,
+    placeholder: ph,
+    value: obj[key] == null ? '' : obj[key],
+    oninput: e => { const v = parseFloat(e.target.value); obj[key] = isNaN(v) ? null : Math.max(0, v); edited(); },
+  }));
+
+  // lista de strings, uma por linha
+  const linesField = (label, obj, key) => rowd(label, h('textarea', {
+    rows: 3,
+    class: 'mono',
+    value: obj[key].join('\n'),
+    spellcheck: false,
+    oninput: e => { obj[key] = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); edited(); },
+  }));
+
+  const styleRow = o => row('Style', selectEl([['', '(nenhum)']].concat(report.styles.map(x => [x.name, x.name])), o.style, v => { o.style = v || null; edited(); }));
+
+  // eventos NomeEvento → procedure; as linhas ficam na closure para aceitar linha ainda vazia
+  function eventsEditor(target, names) {
+    names = names || EVENT_NAMES;
+    const rows = Object.entries(target.events || {});
+    const box = h('div', { class: 'events' });
+    const commit = () => {
+      target.events = {};
+      rows.forEach(r => { if (r[0].trim() && r[1].trim()) target.events[r[0].trim()] = r[1].trim(); });
+      edited();
+    };
+    const fill = () => {
+      box.textContent = '';
+      rows.forEach((r, i) => box.append(h('div', { class: 'ev-row' },
+        h('input', { type: 'text', list: 'events', value: r[0], placeholder: t('props.evento'), spellcheck: false, oninput: e => { r[0] = e.target.value; commit(); } }),
+        h('input', { type: 'text', class: 'mono', value: r[1], placeholder: 'Procedure', spellcheck: false, oninput: e => { r[1] = e.target.value; commit(); } }),
+        h('button', { type: 'button', title: t('props.abreAAba'), onclick: () => openProcedure(r[1].trim()) }, procIndex(report.script, r[1].trim()) >= 0 ? t('props.ir') : t('props.criar')),
+        h('button', { type: 'button', class: 'danger', title: t('props.removerEvento'), onclick: () => { rows.splice(i, 1); fill(); commit(); } }, '\u00d7'))));
+    };
+    fill();
+    const add = () => {
+      const n = names.find(x => !rows.some(r => r[0] === x));
+      if (!n) return;
+      rows.push([n, target.name + n]);
+      fill();
+      commit();
+    };
+    return [grp(t('props.eventos')), box, h('datalist', { id: 'events' }, names.map(n => h('option', { value: n }))),
+      h('div', { class: 'actions' }, h('button', { type: 'button', onclick: add }, t('props.adicionarEvento')))];
+  }
+
+  // atributos do FR que o editor não mapeia: pares chave/valor que o export reemite
+  function extraEditor(target) {
+    const rows = (target.extra || []).map(r => [r[0], r[1]]);
+    const box = h('div', { class: 'events' });
+    const sum = h('summary', null, t(t('props.atributosFrExtras'), rows.length));
+    const commit = () => {
+      const v = rows.filter(r => r[0].trim());
+      if (v.length) target.extra = v.map(r => [r[0].trim(), r[1]]); else delete target.extra;
+      sum.textContent = t(t('props.atributosFrExtras'), v.length);
+      edited();
+    };
+    const fill = () => {
+      box.textContent = '';
+      rows.forEach((r, i) => box.append(h('div', { class: 'ev-row ex-row' },
+        h('input', { type: 'text', class: 'mono', value: r[0], placeholder: t('props.atributo'), spellcheck: false, oninput: e => { r[0] = e.target.value; commit(); } }),
+        h('input', { type: 'text', class: 'mono', value: r[1], placeholder: t('tbl.valor'), spellcheck: false, oninput: e => { r[1] = e.target.value; commit(); } }),
+        h('button', { type: 'button', class: 'danger', title: t('props.removerAtributo'), onclick: () => { rows.splice(i, 1); fill(); commit(); } }, '\u00d7'))));
+    };
+    fill();
+    return [h('details', { class: 'extra' }, sum, box,
+      h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { rows.push(['', '']); fill(); } }, t('props.adicionarAtributo'))))];
+  }
+
+  // carrega um PNG como data URL em obj[key]
+  function pngPicker(label, obj, key) {
+    const file = h('input', {
+      type: 'file',
+      accept: 'image/png',
+      hidden: true,
+      onchange: e => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+          if (!PNG_RE.test(String(rd.result))) { showAviso(t('props.aImagemPrecisa')); return; }
+          hideAviso();
+          obj[key] = rd.result;
+          edited();
+          renderProps();
+        };
+        rd.readAsDataURL(f);
+      },
+    });
+    return [
+      rowd(label, h('div', { class: 'with-fx' }, file,
+        h('button', { type: 'button', onclick: () => file.click() }, t('props.carregarPng')),
+        h('button', { type: 'button', disabled: !obj[key], onclick: () => { obj[key] = null; edited(); renderProps(); } }, t('props.limpar')))),
+      h('p', { class: 'muted pad' }, obj[key] ? t(t('props.pngEmbutido0'), Math.round(obj[key].length * 0.75 / 1024)) : t('props.nenhumaImagem')),
+    ];
+  }
+
+  function memoFine(o) {
+    return [
+      grp(t('props.textoAvancado')),
+      row(t('props.rotacao'), selectEl(ROTATIONS.map(r => [r, r + '°']), o.rotation, v => { o.rotation = +v; edited(); })),
+      numField(t('props.entrelinha'), o, 'lineSpacing', 0, 0.5), numField(t('props.espLetras'), o, 'charSpacing', 0, 0.5), numField(t('props.espParagr'), o, 'paragraphGap', 0, 0.5),
+      optNum(t('props.margemX'), o, 'gapX', '2'), optNum(t('props.margemY'), o, 'gapY', '1'), numField(t('props.sombra'), o, 'shadow', 0, 1),
+      optText('URL', o, 'url'),
+      row('Tag', h('input', { type: 'text', value: o.tagStr, spellcheck: false, oninput: e => { o.tagStr = e.target.value; edited(); } })),
+      styleRow(o),
+      h('div', { class: 'checks' }, chk(t('props.visivel'), o, 'visible'), chk('HTML', o, 'allowHtml'), chk(t('props.larguraAutomatica'), o, 'autoWidth'),
+        chk(t('props.ocultarZeros'), o, 'hideZeros'), chk(t('props.suprimirRepetidos'), o, 'suppressRepeated'), chk(t('props.cortar'), o, 'clipped')),
+    ];
+  }
+
+  function styleEditor() {
+    const ss = report.styles;
+    styleIdx = Math.max(0, Math.min(styleIdx, ss.length - 1));
+    const st = ss[styleIdx];
+    const refs = (from, to) => report.pages.forEach(p => p.bands.forEach(b => b.objects.forEach(x => { if (x.style === from) x.style = to; })));
+    const items = ss.map((x, i) => h('div', { class: 'tree-item' + (i === styleIdx ? ' selected' : ''), onclick: () => { styleIdx = i; renderProps(); } }, x.name));
+    const out = [grp('Styles'), ss.length ? h('div', null, items) : h('p', { class: 'muted' }, t('props.nenhumStyle')),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', onclick: () => {
+          let n = 1;
+          while (ss.some(x => x.name === 'Style' + n)) n++;
+          ss.push({ name: 'Style' + n, font: defaultFont(), border: null, fill: null });
+          styleIdx = ss.length - 1;
+          changed();
+          renderProps();
+        } }, t('props.adicionarStyle')),
+        h('button', { type: 'button', class: 'danger', disabled: !st, onclick: () => {
+          refs(st.name, null);
+          ss.splice(styleIdx, 1);
+          changed();
+          renderProps();
+          renderCanvas();
+        } }, t('props.removerStyle')))];
+    if (!st) return out;
+    const f = st.font, bd = st.border;
+    out.push(row(t('err.nome'), h('input', {
+      type: 'text',
+      value: st.name,
+      spellcheck: false,
+      oninput: e => {
+        const v = e.target.value.trim();
+        const ok = !!v && !ss.some(x => x !== st && x.name === v);
+        e.target.classList.toggle('invalid', !ok);
+        if (!ok) return;
+        refs(st.name, v);
+        st.name = v;
+        items[styleIdx].textContent = v;
+        changed();
+      },
+    })));
+    out.push(h('div', { class: 'checks' }, h('label', { class: 'check' }, h('input', {
+      type: 'checkbox',
+      checked: !!f,
+      onchange: e => { st.font = e.target.checked ? defaultFont() : null; edited(); renderProps(); },
+    }), t('props.fonte'))));
+    if (f) {
+      out.push(
+        row(t('props.fonte'), h('input', { type: 'text', value: f.name, list: 'fonts', oninput: e => { f.name = e.target.value || 'Arial'; edited(); } })),
+        h('datalist', { id: 'fonts' }, FONTS.map(n => h('option', { value: n }))),
+        row(t('props.tamanho'), h('input', { type: 'number', min: 1, step: 1, value: f.size, oninput: e => { const v = parseFloat(e.target.value); if (v > 0) { f.size = v; edited(); } } })),
+        colorField(t('props.cor'), f, 'color'),
+        h('div', { class: 'checks' }, chk(t('props.negrito'), f, 'bold'), chk(t('props.italico'), f, 'italic'), chk(t('props.sublinhado'), f, 'underline'), chk(t('props.tachado'), f, 'strike')));
+    }
+    out.push(optColor(t('props.preenchimento'), st, 'fill'));
+    out.push(h('div', { class: 'checks' }, h('label', { class: 'check' }, h('input', {
+      type: 'checkbox',
+      checked: !!bd,
+      onchange: e => { st.border = e.target.checked ? defaultBorder(true) : null; edited(); renderProps(); },
+    }), t('props.borda'))));
+    if (bd) {
+      out.push(h('div', { class: 'checks' }, BORDER_SIDES.map(x => chk(x[1], bd.lines, x[0]))),
+        numField(t('ui.largura'), bd, 'width', 0.5, 0.5), colorField(t('props.cor'), bd, 'color'), row(t('props.estilo'), selectEl(BORDER_STYLES, bd.style, v => { bd.style = v; edited(); })));
+    }
+    return out;
+  }
+
+  function pageGroups(p) {
+    const preset = paperPreset(p);
+    return [
+      h('h2', null, t('props.paginaMm')), nameField(p, 'page'),
+      row(t('props.papel'), selectEl(PAPERS.map(x => [x[0], x[0]]).concat([['', t('props.personalizado')]]), preset, v => { if (v) setPaper(p, v); edited(); renderProps(); })),
+      row(t('props.orientacao'), selectEl([['Portrait', t('props.retrato')], ['Landscape', t('props.paisagem')]], p.orientation, v => { setOrientation(p, v); edited(); renderProps(); })),
+      numField(t('ui.largura'), p, 'paperWidth', 50), numField(t('ui.altura'), p, 'paperHeight', 50),
+      numField(t('props.margemEsq'), p.margins, 'left', 0), numField(t('props.margemDir'), p.margins, 'right', 0),
+      numField(t('props.margemSup'), p.margins, 'top', 0), numField(t('props.margemInf'), p.margins, 'bottom', 0),
+      grp(t('props.colunas')), numField(t('props.colunas'), p, 'columns', 0), numField(t('props.largColuna'), p, 'columnWidth', 0, 0.5),
+      grp(t('props.impressao')),
+      h('div', { class: 'checks' }, chk(t('props.sobreAPagina'), p, 'printOnPreviousPage'), chk(t('props.tituloAntesDo'), p, 'titleBeforeHeader'), chk(t('props.espelharMargens'), p, 'mirrorMargins')),
+      grp(t('props.fundo')), ...pngPicker(t('tbl.imagem'), p, 'background'),
+      ...eventsEditor(p), ...extraEditor(p),
+      report.pages.length > 1 ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removePage(pg) }, t('ui.removerPagina'))) : null,
+    ];
+  }
+
+  function reportGroups() {
+    return h('div', { class: 'report-opts' }, h('h2', null, t('err.relatorio')),
+      rowd(t('props.descricao'), h('textarea', { rows: 3, value: report.description, oninput: e => { report.description = e.target.value; changed(); } })),
+      row(t('props.autor'), h('input', { type: 'text', value: report.author, spellcheck: false, oninput: e => { report.author = e.target.value; changed(); } })),
+      ...styleEditor(), ...extraEditor(report));
+  }
+
+  function dialogProps() {
+    const p = curPage(), c = selCtl();
+    if (c) {
+      const k = c.kind;
+      return [h('h2', null, t(t('props.controle0'), CONTROL_LABEL[k].toLowerCase())), nameField(c, 'ctl'),
+        numField(t('tbl.esquerda'), c, 'left', 0), numField(t('tbl.topo'), c, 'top', 0), numField(t('ui.largura'), c, 'width', GRID), numField(t('ui.altura'), c, 'height', GRID),
+        k === 'Custom' ? row(t('props.classe'), h('input', { type: 'text', value: c.class || '', readOnly: true })) : null,
+        CAPTION_KINDS.includes(k) ? row('Caption', h('input', { type: 'text', value: c.caption, spellcheck: false, oninput: e => { c.caption = e.target.value; edited(); } })) : null,
+        ['Edit', 'ComboBox', 'DateEdit'].includes(k) ? row('Text', h('input', { type: 'text', value: c.text, spellcheck: false, oninput: e => { c.text = e.target.value; edited(); } })) : null,
+        k === 'Button' || k === 'BitBtn' ? row('ModalResult', selectEl([['0', t('ui.nenhum')], ['1', 'OK'], ['2', 'Cancel']], String(c.modalResult), v => { c.modalResult = parseInt(v, 10); edited(); })) : null,
+        k === 'ComboBox' ? rowd(t('props.itens'), h('textarea', { rows: 5, spellcheck: false, value: c.items.join('\n'), oninput: e => { c.items = e.target.value.split('\n').filter(x => x !== ''); edited(); } })) : null,
+        k === 'CheckBox' ? h('div', { class: 'checks' }, chk(t('props.marcada'), c, 'checked')) : null,
+        ...eventsEditor(c, CONTROL_EVENTS), ...extraEditor(c),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeControl(c) }, t('props.removerControle')))];
+    }
+    return [h('h2', null, t('props.paginaDeDialogo')), nameField(p, 'page'),
+      row('Caption', h('input', { type: 'text', value: p.caption, spellcheck: false, oninput: e => { p.caption = e.target.value; edited(); } })),
+      numField(t('ui.largura'), p, 'width', 40), numField(t('ui.altura'), p, 'height', 40),
+      ...eventsEditor(p, DIALOG_EVENTS), ...extraEditor(p),
+      report.pages.length > 1 ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removePage(pg) }, t('ui.removerPagina'))) : null,
+      h('p', { class: 'muted' }, t('props.arrasteUmControle')),
+      reportGroups()];
   }
 
   function renderProps() {
     const box = $('props');
     box.textContent = '';
+    renderTree();
+    trackExtra();
+    if (curPage().kind === 'Dialog') { box.append(...dialogProps()); return; }
     const b = selBand();
     const o = selObj();
+    if (selObjs().length > 1) {
+      box.append(h('h2', null, t(t('props.0ObjetosSelecionados'), selObjs().length)), ...alignBar(),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: removeSelected }, t('props.removerObjetos'))));
+      return;
+    }
     if (o) {
-      box.append(h('h2', null, 'Objeto ' + OBJ_LABEL[o.kind].toLowerCase()), nameField(o, false),
-        numField('Esquerda', o, 'left', 0), numField('Topo', o, 'top', 0),
-        numField('Largura', o, 'width', GRID), numField('Altura', o, 'height', o.kind === 'Line' ? 0 : GRID));
-      if (o.kind === 'Memo') {
+      box.append(h('h2', null, t(t('props.objeto0'), OBJ_LABEL[o.kind].toLowerCase())), nameField(o, 'obj'),
+        numField(t('tbl.esquerda'), o, 'left', 0), numField(t('tbl.topo'), o, 'top', 0),
+        numField(t('ui.largura'), o, 'width', GRID), numField(t('ui.altura'), o, 'height', o.kind === 'Line' ? 0 : GRID));
+      if (MEMO_KINDS.includes(o.kind)) {
         const f = o.font;
         box.append(
-          exprRow('Texto', o, 'text', 'text', true),
-          row('Fonte', h('input', { type: 'text', value: f.name, list: 'fonts', oninput: e => { f.name = e.target.value || 'Arial'; edited(); } })),
+          exprRow(t('tbl.texto'), o, 'text', 'text', true),
+          row(t('props.fonte'), h('input', { type: 'text', value: f.name, list: 'fonts', oninput: e => { f.name = e.target.value || 'Arial'; edited(); } })),
           h('datalist', { id: 'fonts' }, FONTS.map(n => h('option', { value: n }))),
-          row('Tamanho', h('input', { type: 'number', min: 1, step: 1, value: f.size, oninput: e => { const v = parseFloat(e.target.value); if (v > 0) { f.size = v; edited(); } } })),
-          colorField('Cor', f, 'color'),
-          row('Alinhamento', selectEl(ALIGNS, o.align, v => { o.align = v; edited(); })),
+          row(t('props.tamanho'), h('input', { type: 'number', min: 1, step: 1, value: f.size, oninput: e => { const v = parseFloat(e.target.value); if (v > 0) { f.size = v; edited(); } } })),
+          colorField(t('props.cor'), f, 'color'),
+          row(t('props.alinhamento'), selectEl(ALIGNS, o.align, v => { o.align = v; edited(); })),
           row('Vertical', selectEl(VALIGNS, o.valign, v => { o.valign = v; edited(); })),
-          h('div', { class: 'checks' }, chk('Negrito', f, 'bold'), chk('Itálico', f, 'italic'), chk('Quebra de linha', o, 'wordWrap'), chk('Esticar altura', o, 'stretch')),
-          grp('Preenchimento'), optColor('Cor', o, 'fill'),
+          h('div', { class: 'checks' }, chk(t('props.negrito'), f, 'bold'), chk(t('props.italico'), f, 'italic'), chk(t('props.sublinhado'), f, 'underline'), chk(t('props.tachado'), f, 'strike'), chk(t('props.quebraDeLinha'), o, 'wordWrap'), chk(t('props.esticarAltura'), o, 'stretch')),
+          ...memoFine(o),
+          grp(t('props.preenchimento')), optColor(t('props.cor'), o, 'fill'),
           ...borderGroup(o), ...formatGroup(o), ...highlightGroup(o));
       } else if (o.kind === 'Picture') {
         box.append(...dsFieldRows(o),
-          h('div', { class: 'checks' }, chk('Esticar', o, 'stretched'), chk('Manter proporção', o, 'keepAspect'), chk('Centralizar', o, 'center')),
-          grp('Preenchimento'), optColor('Cor', o, 'fill'), ...borderGroup(o));
+          h('div', { class: 'checks' }, chk(t('props.esticar'), o, 'stretched'), chk(t('props.manterProporcao'), o, 'keepAspect'), chk(t('props.centralizar'), o, 'center')),
+          grp(t('tbl.imagem')), ...pngPicker(t('props.arquivo'), o, 'image'),
+          grp(t('props.preenchimento')), optColor(t('props.cor'), o, 'fill'), ...borderGroup(o));
       } else if (o.kind === 'CheckBox') {
         box.append(...dsFieldRows(o),
-          row('Estilo', selectEl(CHECK_STYLES, o.checkStyle, v => { o.checkStyle = v; edited(); })),
-          h('div', { class: 'checks' }, chk('Marcada', o, 'checked')),
-          exprRow('Expressão', o, 'text', 'expr', false),
-          grp('Preenchimento'), optColor('Cor', o, 'fill'), ...borderGroup(o));
+          row(t('props.estilo'), selectEl(CHECK_STYLES, o.checkStyle, v => { o.checkStyle = v; edited(); })),
+          h('div', { class: 'checks' }, chk(t('props.marcada'), o, 'checked')),
+          exprRow(t('props.expressao'), o, 'text', 'expr', false),
+          grp(t('props.preenchimento')), optColor(t('props.cor'), o, 'fill'), ...borderGroup(o));
       } else if (o.kind === 'Barcode') {
         box.append(
-          row('Tipo', selectEl(BAR_TYPES.map(t => [t, t]), o.barType, v => { o.barType = v; edited(); })),
-          exprRow('Conteúdo', o, 'text', 'text', false),
-          h('div', { class: 'checks' }, chk('Mostrar texto', o, 'showText')),
+          row(t('err.tipo'), selectEl(BAR_TYPES.map(t => [t, t]), o.barType, v => { o.barType = v; edited(); })),
+          exprRow(t('props.conteudo'), o, 'text', 'text', false),
+          h('div', { class: 'checks' }, chk(t('props.mostrarTexto'), o, 'showText')),
           ...borderGroup(o));
       } else if (o.kind === 'Shape') {
-        box.append(row('Forma', selectEl(SHAPES, o.shape, v => { o.shape = v; edited(); })),
-          grp('Preenchimento'), optColor('Cor', o, 'fill'), grp('Traço'), ...strokeFields(o));
+        box.append(row(t('tbl.forma'), selectEl(SHAPES, o.shape, v => { o.shape = v; edited(); })),
+          grp(t('props.preenchimento')), optColor(t('props.cor'), o, 'fill'), grp(t('tbl.traco')), ...strokeFields(o));
+      } else if (o.kind === 'Gradient') {
+        box.append(row(t('props.estilo'), selectEl(GRADIENTS, o.gradient, v => { o.gradient = v; edited(); })),
+          optColor(t('props.corInicial'), o, 'fill'), optColor(t('props.corFinal'), o, 'endColor'), ...borderGroup(o));
+      } else if (o.kind === 'Rich') {
+        box.append(exprRow('RTF', o, 'text', 'text', true),
+          h('p', { class: 'muted pad' }, t('props.textoPuroTambem')),
+          grp(t('props.preenchimento')), optColor(t('props.cor'), o, 'fill'), ...borderGroup(o));
+      } else if (o.kind === 'Raw') {
+        box.append(h('p', { class: 'muted pad' }, t('props.componentePreservadoCo')), h('p', { class: 'muted pad mono' }, rawClass(o)));
+      } else if (o.kind === 'SubReport') {
+        const names = report.pages.filter(p => p.kind === 'Report').map(p => p.name).filter(n => n !== curPage().name);
+        if (o.page && !names.includes(o.page)) names.push(o.page);
+        box.append(row(t('err.pagina'), selectEl([['', '(nenhuma)']].concat(names.map(n => [n, n])), o.page, v => { o.page = v || null; edited(); })));
+      } else if (o.kind === 'CrossTab') {
+        box.append(row('Dataset', selectEl([['', '(nenhum)']].concat(report.datasets.map(d => [d.name, d.name])), o.dataset, v => { o.dataset = v || null; edited(); })),
+          linesField(t('props.linhas'), o, 'rowFields'), linesField(t('props.colunas'), o, 'columnFields'), linesField(t('props.celulas'), o, 'cellFields'),
+          h('p', { class: 'muted pad' }, t('props.umCampoPor')));
       } else {
-        box.append(grp('Traço'), ...strokeFields(o));
+        box.append(grp(t('tbl.traco')), ...strokeFields(o),
+          h('div', { class: 'checks' }, chk(t('props.setaNoInicio'), o, 'arrowStart'), chk(t('props.setaNoFim'), o, 'arrowEnd'), chk('Diagonal', o, 'diagonal')));
       }
-      box.append(h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeObject(b, o) }, 'Remover objeto')));
-    } else if (b) {
-      box.append(h('h2', null, 'Banda ' + BAND_LABEL[b.kind].toLowerCase()), nameField(b, true), numField('Altura', b, 'height', 8));
+      if (o.kind !== 'Raw') box.append(...eventsEditor(o), ...extraEditor(o));
+      box.append(...alignBar(), h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeObject(b, o) }, t('props.removerObjeto'))));
+    } else if (b && !b.virtual) {
+      box.append(h('h2', null, t(t('props.banda0'), BAND_LABEL[b.kind].toLowerCase())), nameField(b, 'band'), numField(t('ui.altura'), b, 'height', 8));
       if (DATA_BANDS.includes(b.kind)) {
         box.append(row('Dataset', selectEl([['', '(nenhum)']].concat(report.datasets.map(d => [d.name, d.name])), b.dataset, v => { b.dataset = v || null; edited(); renderCanvas(); })));
       }
-      if (b.kind === 'GroupHeader') box.append(exprRow('Condição', b, 'condition', 'group', false));
-      const kids = report.page.bands.filter(x => x.kind === 'Child' && x !== b);
+      if (b.kind === 'GroupHeader') box.append(exprRow(t('props.condicao'), b, 'condition', 'group', false));
+      const kids = curPage().bands.filter(x => x.kind === 'Child' && x !== b);
       box.append(
-        row('Banda filha', selectEl([['', '(nenhuma)']].concat(kids.map(x => [x.name, x.name])), b.child, v => { b.child = v || null; edited(); })),
-        h('div', { class: 'checks' }, chk('Nova página', b, 'startNewPage'), chk('Esticar', b, 'stretch')),
-        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeBand(b) }, 'Remover banda')));
+        row(t('tbl.bandaFilha'), selectEl([['', '(nenhuma)']].concat(kids.map(x => [x.name, x.name])), b.child, v => { b.child = v || null; edited(); })),
+        h('div', { class: 'checks' }, chk(t('ui.novaPagina'), b, 'startNewPage'), chk(t('props.esticar'), b, 'stretch')));
+      if (DATA_BANDS.includes(b.kind)) {
+        box.append(grp(t('props.colunasELinhas')), numField(t('props.colunas'), b, 'columns', 0), numField(t('props.largColuna'), b, 'columnWidth', 0), numField(t('ui.espaco'), b, 'columnGap', 0),
+          numField(t('props.noDeLinhas'), b, 'rowCount', 0), exprRow(t('props.filtro'), b, 'filter', 'expr', false));
+      }
+      box.append(grp(t('props.impressao')),
+        h('div', { class: 'checks' }, chk(t('props.visivel'), b, 'visible'), chk(t('props.permitirQuebra'), b, 'allowSplit'), chk(t('props.manterJunto'), b, 'keepTogether'), chk(t('props.manterCabecalho'), b, 'keepHeader'),
+          chk(t('props.repetirEmNova'), b, 'reprintOnNewPage'), chk(t('props.naPrimeiraPagina'), b, 'printOnFirstPage'), chk(t('props.naUltimaPagina'), b, 'printOnLastPage')),
+        ...eventsEditor(b), ...extraEditor(b),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeBand(b) }, t('props.removerBanda'))));
     } else {
-      const p = report.page;
-      box.append(h('h2', null, 'Página (mm)'),
-        numField('Largura', p, 'paperWidth', 50), numField('Altura', p, 'paperHeight', 50),
-        numField('Margem esq.', p.margins, 'left', 0), numField('Margem dir.', p.margins, 'right', 0),
-        numField('Margem sup.', p.margins, 'top', 0), numField('Margem inf.', p.margins, 'bottom', 0),
-        h('p', { class: 'muted' }, 'Selecione uma banda ou um objeto para editar as propriedades.'));
+      box.append(...pageGroups(curPage()),
+        h('p', { class: 'muted' }, t('props.selecioneUmaBanda')),
+        reportGroups());
     }
   }
 
@@ -1021,14 +3648,14 @@ if (typeof document !== 'undefined') {
       onclick: () => { dsIndex = i; renderDataList(); renderDataDetail(); },
     }, d.name)));
     box.append(h('div', { class: 'actions' },
-      h('button', { type: 'button', onclick: addDataset }, 'Adicionar'),
-      h('button', { type: 'button', class: 'danger', disabled: !report.datasets.length, onclick: removeDataset }, 'Remover')));
+      h('button', { type: 'button', onclick: addDataset }, t('ui.adicionar')),
+      h('button', { type: 'button', class: 'danger', disabled: !report.datasets.length, onclick: removeDataset }, t('ui.remover'))));
   }
 
   function addDataset() {
     let i = 1;
     while (report.datasets.some(d => d.name === 'Query' + i)) i++;
-    report.datasets.push({ name: 'Query' + i, connection: 'Ado', sql: '', fields: [] });
+    report.datasets.push({ name: 'Query' + i, connection: 'Ado', sql: '', fields: [], database: null, params: [], master: null });
     dsIndex = report.datasets.length - 1;
     changed();
     renderLeft();
@@ -1038,12 +3665,13 @@ if (typeof document !== 'undefined') {
 
   function removeDataset() {
     const d = report.datasets[dsIndex];
-    if (!d || !confirm('Remover o dataset ' + d.name + '?')) return;
+    if (!d || !confirm(t(t('data.removerODataset'), d.name))) return;
     report.datasets.splice(dsIndex, 1);
-    report.page.bands.forEach(b => {
+    report.datasets.forEach(x => { if (x.master === d.name) x.master = null; });
+    report.pages.forEach(p => p.bands.forEach(b => {
       if (b.dataset === d.name) b.dataset = null;
       b.objects.forEach(x => { if (x.dataset === d.name) { x.dataset = null; x.field = null; } });
-    });
+    }));
     dsIndex = Math.max(0, Math.min(dsIndex, report.datasets.length - 1));
     changed();
     renderAll();
@@ -1051,7 +3679,7 @@ if (typeof document !== 'undefined') {
 
   async function detectFields(d, status, btn) {
     status.className = 'status';
-    status.textContent = 'Consultando...';
+    status.textContent = t('data.consultando');
     btn.disabled = true;
     try {
       const res = await fetch('/api/fields', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql: d.sql }) });
@@ -1062,10 +3690,10 @@ if (typeof document !== 'undefined') {
       renderLeft();
       renderDataDetail();
       const st = $('data-detail').querySelector('.status');
-      st.textContent = d.fields.length + ' campo(s) detectado(s).';
+      st.textContent = t(t('data.0CampoS'), d.fields.length);
     } catch (err) {
       status.className = 'status err';
-      status.textContent = 'Falha ao detectar campos: ' + err.message;
+      status.textContent = t(t('data.falhaAoDetectar'), err.message);
       btn.disabled = false;
     }
   }
@@ -1074,12 +3702,13 @@ if (typeof document !== 'undefined') {
     const box = $('data-detail');
     box.textContent = '';
     const d = report.datasets[dsIndex];
-    if (!d) { box.append(h('p', { class: 'muted' }, 'Adicione um dataset para começar.'), variablesSection()); return; }
+    trackExtra();
+    if (!d) { box.append(h('p', { class: 'muted' }, t('data.adicioneUmDataset')), connectionsSection(), variablesSection()); return; }
     const status = h('span', { class: 'status' });
-    const btn = h('button', { type: 'button', onclick: () => detectFields(d, status, btn) }, 'Detectar campos');
+    const btn = h('button', { type: 'button', onclick: () => detectFields(d, status, btn) }, t('data.detectarCampos'));
     box.append(
       h('h2', null, 'Dataset'),
-      row('Nome', h('input', {
+      row(t('err.nome'), h('input', {
         type: 'text',
         value: d.name,
         spellcheck: false,
@@ -1088,10 +3717,11 @@ if (typeof document !== 'undefined') {
           const ok = NAME_RE.test(v) && !report.datasets.some(x => x !== d && x.name === v);
           e.target.classList.toggle('invalid', !ok);
           if (!ok) return;
-          report.page.bands.forEach(b => {
+          report.pages.forEach(p => p.bands.forEach(b => {
             if (b.dataset === d.name) b.dataset = v;
             b.objects.forEach(x => { if (x.dataset === d.name) x.dataset = v; });
-          });
+          }));
+          report.datasets.forEach(x => { if (x.master === d.name) x.master = v; });
           d.name = v;
           changed();
           renderDataList();
@@ -1100,33 +3730,173 @@ if (typeof document !== 'undefined') {
           renderProps();
         },
       })),
-      row('Conexão', selectEl(CONNECTIONS, d.connection, v => { d.connection = v; changed(); })),
+      row(t('err.tipo'), selectEl(CONNECTIONS, d.connection, v => { d.connection = v; changed(); })),
+      row(t('tbl.componente'), h('input', { type: 'text', value: d.component || '', list: 'dscomp', placeholder: t('data.padraoPeloTipo'), spellcheck: false, oninput: e => { const v = e.target.value.trim(); if (v) d.component = v; else delete d.component; changed(); } })),
+      h('datalist', { id: 'dscomp' }, h('option', { value: 'TfrxFDQuery' })),
+      row(t('data.conexao'), selectEl([['', '(nenhuma)']].concat(report.connections.map(c => [c.name, c.name])), d.database, v => { d.database = v || null; changed(); })),
+      row(t('data.mestre'), selectEl([['', '(nenhum)']].concat(masterCandidates(report, d).filter(x => x !== d).map(x => [x.name, x.name])), d.master, v => { d.master = v || null; changed(); })),
       row('SQL', h('textarea', { class: 'mono', spellcheck: false, value: d.sql, oninput: e => { d.sql = e.target.value; changed(); } })),
-      h('div', { class: 'actions' }, btn, status),
+      h('div', { class: 'actions' }, btn, h('button', { type: 'button', onclick: () => openQueryBuilder(d) }, t('data.montarSql')), status),
+      paramsSection(d),
       h('p', null),
-      row('Campos', h('input', {
+      row(t('ui.campos'), h('input', {
         type: 'text',
         class: 'mono',
         value: d.fields.join(', '),
-        placeholder: 'id, nome, cidade',
+        placeholder: t('data.exFields'),
         spellcheck: false,
         oninput: e => { d.fields = e.target.value.split(',').map(s => s.trim()).filter(Boolean); changed(); renderLeft(); },
       })),
+      sampleSection(d),
+      ...extraEditor(d),
+      connectionsSection(),
       variablesSection(),
     );
   }
 
+  function paramsSection(d) {
+    const sec = h('section', { class: 'params' }, h('h2', null, t('data.parametros')),
+      h('p', { class: 'muted' }, t('data.useNomeNo')));
+    d.params.forEach((p, i) => {
+      const ctl = h('input', { type: 'text', class: 'mono', value: p.expression, spellcheck: false, placeholder: t('tbl.expressao'), oninput: e => { p.expression = e.target.value; changed(); } });
+      sec.append(h('div', { class: 'param-row' },
+        h('input', {
+          type: 'text',
+          value: p.name,
+          spellcheck: false,
+          placeholder: t('err.nome'),
+          oninput: e => {
+            const n = e.target.value.trim();
+            const ok = NAME_RE.test(n) && !d.params.some(x => x !== p && x.name === n);
+            e.target.classList.toggle('invalid', !ok);
+            if (ok) { p.name = n; changed(); }
+          },
+        }),
+        selectEl(PARAM_TYPES.map(t => [t, t]), p.dataType, v => { p.dataType = v; changed(); }),
+        ctl,
+        h('button', { type: 'button', class: 'fx', title: t('props.editorDeExpressao'), onclick: () => openExpr(ctl, 'expr', t => { ctl.value = t; p.expression = t; changed(); }) }, 'ƒx'),
+        h('button', { type: 'button', class: 'danger', title: t('data.removerParametro'), onclick: () => { d.params.splice(i, 1); changed(); renderDataDetail(); } }, t('ui.remover'))));
+    });
+    sec.append(h('div', { class: 'actions' },
+      h('button', { type: 'button', onclick: () => {
+        let n = 1;
+        while (d.params.some(x => x.name === 'Param' + n)) n++;
+        d.params.push({ name: 'Param' + n, dataType: 'ftString', expression: '' });
+        changed();
+        renderDataDetail();
+      } }, t('data.adicionarParametro')),
+      h('button', { type: 'button', onclick: () => {
+        const miss = sqlParams(d.sql).filter(n => !d.params.some(x => x.name === n));
+        miss.forEach(n => d.params.push({ name: n, dataType: 'ftString', expression: '' }));
+        if (miss.length) { changed(); renderDataDetail(); }
+      } }, t('data.sincronizarParams'))));
+    return sec;
+  }
+
+  function connectionsSection() {
+    const sec = h('section', { class: 'conns' }, h('h2', null, t('data.conexoes')),
+      h('p', { class: 'muted' }, t('data.adoStringDe')));
+    report.connections.forEach((c, i) => {
+      sec.append(h('div', { class: 'conn-card' },
+        row(t('err.nome'), h('input', {
+          type: 'text',
+          value: c.name,
+          spellcheck: false,
+          oninput: e => {
+            const v = e.target.value.trim();
+            const ok = NAME_RE.test(v) && (v === c.name || !allNames(report).has(v));
+            e.target.classList.toggle('invalid', !ok);
+            if (!ok) return;
+            report.datasets.forEach(x => { if (x.database === c.name) x.database = v; });
+            c.name = v;
+            changed();
+          },
+        })),
+        row(t('err.tipo'), selectEl(CONNECTIONS, c.kind, v => { c.kind = v; changed(); })),
+        row(t('data.banco'), h('input', { type: 'text', class: 'mono', value: c.databaseName, spellcheck: false, oninput: e => { c.databaseName = e.target.value; changed(); } })),
+        row('Login', h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: c.loginPrompt, onchange: e => { c.loginPrompt = e.target.checked; changed(); } }), t('data.pedirLogin'))),
+        row('Params', h('textarea', { class: 'mono', rows: 3, spellcheck: false, value: c.params.join('\n'), placeholder: 'Provider=...', oninput: e => { c.params = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); changed(); } })),
+        ...extraEditor(c),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => {
+          report.datasets.forEach(x => { if (x.database === c.name) x.database = null; });
+          report.connections.splice(i, 1);
+          changed();
+          renderDataDetail();
+        } }, t('data.removerConexao')))));
+    });
+    sec.append(h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => {
+      let n = 1;
+      while (allNames(report).has('Conn' + n)) n++;
+      report.connections.push({ name: 'Conn' + n, kind: 'Ado', databaseName: '', loginPrompt: false, params: [] });
+      changed();
+      renderDataDetail();
+    } }, t('data.adicionarConexao'))));
+    return sec;
+  }
+
+  // montador de SELECT: tabela, campos, WHERE e ORDER BY; "Gerar" grava o SQL no dataset
+  function openQueryBuilder(d) {
+    const spec = { table: '', fields: d.fields.slice(), where: [], order: [] };
+    const known = d.fields.length > 0;
+    const dlg = h('dialog', { class: 'expr-dlg qb-dlg' });
+    const fieldCtl = (val, on) => known
+      ? selectEl([['', '(campo)']].concat(d.fields.map(f => [f, f])), val, on)
+      : h('input', { type: 'text', value: val, spellcheck: false, placeholder: 'campo', oninput: e => on(e.target.value) });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const draw = () => {
+      dlg.textContent = '';
+      const pre = h('pre', { class: 'mono qb-sql' }, buildSql(spec) || t('data.informeATabela'));
+      const upd = () => { pre.textContent = buildSql(spec) || t('data.informeATabela'); };
+      const fieldsBox = known
+        ? h('div', { class: 'checks qb-fields' }, d.fields.map(f => h('label', { class: 'check' },
+          h('input', { type: 'checkbox', checked: spec.fields.includes(f), onchange: e => { spec.fields = d.fields.filter(x => x === f ? e.target.checked : spec.fields.includes(x)); upd(); } }), f)))
+        : h('input', { type: 'text', class: 'mono', value: spec.fields.join(', '), placeholder: t('data.idNomeVazio'), spellcheck: false, oninput: e => { spec.fields = e.target.value.split(',').map(x => x.trim()).filter(Boolean); upd(); } });
+      dlg.append(
+        h('h2', null, t('data.montarSql')),
+        row(t('tbl.tabela'), h('input', { type: 'text', value: spec.table, spellcheck: false, oninput: e => { spec.table = e.target.value; upd(); } })),
+        row(t('ui.campos'), fieldsBox),
+        h('h2', null, t('data.condicoesWhere')),
+        spec.where.map((w, i) => h('div', { class: 'qb-row' },
+          fieldCtl(w.field, v => { w.field = v; upd(); }),
+          selectEl(WHERE_OPS.map(o => [o, o]), w.op, v => { w.op = v; upd(); }),
+          h('input', { type: 'text', class: 'mono', value: w.value, spellcheck: false, placeholder: t('data.valorParamOu'), oninput: e => { w.value = e.target.value; upd(); } }),
+          h('button', { type: 'button', class: 'danger', onclick: () => { spec.where.splice(i, 1); draw(); } }, t('ui.remover')))),
+        h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { spec.where.push({ field: '', op: '=', value: '' }); draw(); } }, t('data.adicionarCondicao'))),
+        h('h2', null, t('data.ordenacaoOrderBy')),
+        spec.order.map((o, i) => h('div', { class: 'qb-row qb-order' },
+          fieldCtl(o.field, v => { o.field = v; upd(); }),
+          selectEl([['ASC', 'ASC'], ['DESC', 'DESC']], o.dir, v => { o.dir = v; upd(); }),
+          h('button', { type: 'button', class: 'danger', onclick: () => { spec.order.splice(i, 1); draw(); } }, t('ui.remover')))),
+        h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { spec.order.push({ field: '', dir: 'ASC' }); draw(); } }, t('data.adicionarOrdenacao'))),
+        pre,
+        h('div', { class: 'actions' },
+          h('button', { type: 'button', class: 'primary', onclick: () => {
+            const q = buildSql(spec);
+            if (!q) return;
+            d.sql = q;
+            changed();
+            close();
+            renderDataDetail();
+          } }, t('data.gerarSql')),
+          h('button', { type: 'button', onclick: close }, t('props.cancelar'))));
+    };
+    draw();
+    dlg.addEventListener('cancel', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
   function variablesSection() {
-    const sec = h('section', { class: 'vars' }, h('h2', null, 'Variáveis do relatório'),
-      h('p', { class: 'muted' }, "O valor é uma expressão FR3; texto vai entre aspas simples, ex.: 'abc'. Use no texto como [Nome]."));
+    const sec = h('section', { class: 'vars' }, h('h2', null, t('data.variaveisDoRelatorio')),
+      h('p', { class: 'muted' }, t('data.oValorE')));
     report.variables.forEach((v, i) => {
-      const ctl = h('input', { type: 'text', class: 'mono', value: v.value, spellcheck: false, placeholder: 'expressão', oninput: e => { v.value = e.target.value; changed(); } });
+      const ctl = h('input', { type: 'text', class: 'mono', value: v.value, spellcheck: false, placeholder: t('tbl.expressao'), oninput: e => { v.value = e.target.value; changed(); } });
       sec.append(h('div', { class: 'var-row' },
         h('input', {
           type: 'text',
           value: v.name,
           spellcheck: false,
-          placeholder: 'Nome',
+          placeholder: t('err.nome'),
           oninput: e => {
             const n = e.target.value.trim();
             const ok = NAME_RE.test(n) && !report.variables.some(x => x !== v && x.name === n);
@@ -1135,8 +3905,8 @@ if (typeof document !== 'undefined') {
           },
         }),
         ctl,
-        h('button', { type: 'button', class: 'fx', title: 'Editor de expressão', onclick: () => openExpr(ctl, 'expr', t => { ctl.value = t; v.value = t; changed(); }) }, '\u0192x'),
-        h('button', { type: 'button', class: 'danger', title: 'Remover variável', onclick: () => { report.variables.splice(i, 1); changed(); renderDataDetail(); } }, 'Remover')));
+        h('button', { type: 'button', class: 'fx', title: t('props.editorDeExpressao'), onclick: () => openExpr(ctl, 'expr', t => { ctl.value = t; v.value = t; changed(); }) }, '\u0192x'),
+        h('button', { type: 'button', class: 'danger', title: t('data.removerVariavel'), onclick: () => { report.variables.splice(i, 1); changed(); renderDataDetail(); } }, t('ui.remover'))));
     });
     sec.append(h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => {
       let n = 1;
@@ -1144,33 +3914,263 @@ if (typeof document !== 'undefined') {
       report.variables.push({ name: 'Var' + n, value: '' });
       changed();
       renderDataDetail();
-    } }, 'Adicionar variável')));
+    } }, t('data.adicionarVariavel'))));
     return sec;
   }
 
   // ----- geral -----
+  // ----- dados de exemplo -----
+  function sampleSection(d) {
+    const sec = h('section', { class: 'sample' }, h('h2', null, t('data.dadosDeExemplo')),
+      h('p', { class: 'muted' }, t('data.soParaA')));
+    const st = h('span', { class: 'status sample-status' });
+    const count = () => { st.className = 'status sample-status'; st.textContent = t(t('data.0Linhas'), (d.sample || []).length); };
+    const ta = h('textarea', {
+      class: 'mono sample-text',
+      spellcheck: false,
+      wrap: 'off',
+      placeholder: t('data.exSample'),
+      oninput: e => {
+        const r = parseSample(e.target.value);
+        if (r.error) { st.className = 'status sample-status err'; st.textContent = r.error; return; }
+        d.sample = r.rows;
+        changed();
+        count();
+      },
+    });
+    ta.value = sampleText(d.sample || []);
+    count();
+    const fill = rows => { d.sample = rows; ta.value = sampleText(rows); changed(); count(); };
+    sec.append(ta, h('div', { class: 'actions' },
+      h('button', { type: 'button', onclick: () => {
+        const fs = d.fields.length ? d.fields : Object.keys((d.sample || [])[0] || {});
+        if (!fs.length) { showAviso(t('data.informeOsCampos')); return; }
+        hideAviso();
+        fill(genSample(fs, 20));
+      } }, t('data.gerarExemplo')),
+      h('button', { type: 'button', onclick: () => fill([]) }, t('props.limpar')), st));
+    return sec;
+  }
+
+  // ----- aba Prévia -----
+  let pvPage = 0;
+  let pvN = 0;
+  let pvZoom = 1;
+  function previewEl(it) {
+    const o = it.obj;
+    const e = h('div', { class: 'pv-obj' + (o.kind === 'Raw' ? ' pv-raw' : '') });
+    Object.assign(e.style, { left: it.left + 'px', top: it.top + 'px', width: it.width + 'px', height: it.height + 'px' });
+    if (o.kind !== 'Line' && o.kind !== 'Shape' && o.kind !== 'Raw') {
+      if (o.fill) e.style.background = o.fill;
+      cssBorder(e, o.border);
+    }
+    if (o.kind === 'Gradient') e.style.background = gradientCss(o);
+    if (MEMO_KINDS.includes(o.kind)) {
+      const f = o.font;
+      Object.assign(e.style, {
+        fontFamily: '"' + f.name + '", sans-serif',
+        fontSize: f.size + 'pt',
+        fontWeight: f.bold ? '700' : '400',
+        fontStyle: f.italic ? 'italic' : 'normal',
+        color: f.color,
+        textAlign: o.align.toLowerCase(),
+        textDecoration: [f.underline ? 'underline' : '', f.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: { Top: 'flex-start', Center: 'center', Bottom: 'flex-end' }[o.valign],
+        whiteSpace: o.wordWrap ? 'pre-wrap' : 'pre',
+      });
+      e.textContent = it.text;
+    }
+    return e;
+  }
+  function renderPreview() {
+    const reports = report.pages.map((p, i) => [i, p]).filter(x => x[1].kind !== 'Dialog');
+    if (!reports.some(x => x[0] === pvPage)) pvPage = reports.length ? reports[0][0] : 0;
+    const pages = runReport(report, pvPage);
+    pvN = Math.max(0, Math.min(pvN, pages.length - 1));
+    const sel = $('prev-page');
+    sel.textContent = '';
+    reports.forEach(x => sel.append(h('option', { value: String(x[0]), selected: x[0] === pvPage }, x[1].name)));
+    sel.value = String(pvPage);
+    $('prev-info').textContent = pages.length ? t(t('app.pagina0De'), pvN + 1, pages.length) : t(t('app.semPaginas'));
+    $('prev-prev').disabled = pvN <= 0;
+    $('prev-next').disabled = pvN >= pages.length - 1;
+    const pd = report.pages[pvPage];
+    const empty = pd ? report.datasets.filter(d => pd.bands.some(b => b.dataset === d.name) && !(d.sample || []).length).map(d => d.name) : [];
+    $('prev-note').textContent = empty.length ? t(t('app.semDadosDe'), empty.join(', ')) : '';
+    const paper = $('prev-paper');
+    paper.textContent = '';
+    if (!pd || !pages.length) return;
+    const w = pd.paperWidth * PX_PER_MM, hh = pd.paperHeight * PX_PER_MM;
+    Object.assign(paper.style, { width: w * pvZoom + 'px', height: hh * pvZoom + 'px' });
+    const inner = h('div', { class: 'pv-inner' });
+    Object.assign(inner.style, { width: w + 'px', height: hh + 'px', transform: 'scale(' + pvZoom + ')' });
+    pages[pvN].forEach(it => inner.append(previewEl(it)));
+    paper.append(inner);
+  }
+  function prevGo(n) { pvN = Math.max(0, n); renderPreview(); }
+
+  // ----- assistente de novo relatório -----
+  const WIZ_STEPS = ['Dataset', t('ui.campos'), t('app.agruparPor'), 'Layout', t('props.papel'), t('tbl.titulo')];
+  function applyWizard(spec) {
+    const page = wizardPage(spec, report);
+    report.pages.push(page);
+    pg = report.pages.length - 1;
+    select(null, null);
+    changed();
+    renderAll();
+    setTab('design');
+  }
+  function openWizard() {
+    if (!report.datasets.length) { showAviso(t('app.crieUmDataset')); return; }
+    hideAviso();
+    const spec = { dataset: report.datasets[0].name, fields: [], groupBy: '', layout: 'list', paper: 'A4', orientation: 'Portrait', title: '' };
+    let order = [], on = new Set(), step = 0;
+    const ds = () => report.datasets.find(d => d.name === spec.dataset);
+    const loadFields = () => {
+      const d = ds();
+      order = d.fields.length ? d.fields.slice() : Object.keys((d.sample || [])[0] || {});
+      on = new Set(order);
+      spec.groupBy = '';
+      spec.title = prettify(d.name);
+    };
+    loadFields();
+    const dlg = h('dialog', { class: 'expr-dlg wiz-dlg' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const draw = () => {
+      dlg.textContent = '';
+      spec.fields = order.filter(f => on.has(f));
+      if (!spec.fields.includes(spec.groupBy)) spec.groupBy = '';
+      const body = h('div', { class: 'wiz-body' });
+      if (step === 0) {
+        body.append(row('Dataset', selectEl(report.datasets.map(d => [d.name, d.name]), spec.dataset, v => { spec.dataset = v; loadFields(); draw(); })));
+      } else if (step === 1) {
+        if (!order.length) body.append(h('p', { class: 'muted' }, t('app.oDatasetNao')));
+        order.forEach((f, i) => body.append(h('div', { class: 'wiz-field' },
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on.has(f), onchange: e => { if (e.target.checked) on.add(f); else on.delete(f); spec.fields = order.filter(x => on.has(x)); } }), f),
+          h('button', { type: 'button', title: t('app.subir'), disabled: i === 0, onclick: () => { [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); } }, t('app.subir')),
+          h('button', { type: 'button', title: t('app.descer'), disabled: i === order.length - 1, onclick: () => { [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); } }, t('app.descer')))));
+      } else if (step === 2) {
+        body.append(row(t('app.agruparPor'), selectEl([['', t('app.semGrupo')]].concat(spec.fields.map(f => [f, f])), spec.groupBy, v => { spec.groupBy = v; })));
+      } else if (step === 3) {
+        [['list', t('app.listaEmColunas')], ['form', t('app.formulario')]].forEach(x => body.append(h('label', { class: 'check' },
+          h('input', { type: 'radio', name: 'wiz-layout', checked: spec.layout === x[0], onchange: () => { spec.layout = x[0]; } }), x[1])));
+      } else if (step === 4) {
+        body.append(
+          row(t('props.papel'), selectEl(PAPERS.map(p => [p[0], p[0]]), spec.paper, v => { spec.paper = v; })),
+          row(t('props.orientacao'), selectEl([['Portrait', t('props.retrato')], ['Landscape', t('props.paisagem')]], spec.orientation, v => { spec.orientation = v; })));
+      } else {
+        body.append(row(t('tbl.titulo'), h('input', { type: 'text', value: spec.title, oninput: e => { spec.title = e.target.value; } })));
+      }
+      const last = step === WIZ_STEPS.length - 1;
+      dlg.append(
+        h('h2', null, t(t('app.novoRelatorio0'), step + 1, WIZ_STEPS.length, WIZ_STEPS[step])),
+        body,
+        h('div', { class: 'actions' },
+          h('button', { type: 'button', disabled: step === 0, onclick: () => { step--; draw(); } }, t('app.voltar')),
+          last
+            ? h('button', { type: 'button', class: 'primary', disabled: !spec.fields.length, onclick: () => { close(); applyWizard(spec); } }, t('props.criar'))
+            : h('button', { type: 'button', class: 'primary', disabled: step === 1 && !spec.fields.length, onclick: () => { step++; draw(); } }, t('app.avancar')),
+          h('button', { type: 'button', onclick: close }, t('props.cancelar'))));
+    };
+    draw();
+    dlg.addEventListener('cancel', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
   function setTab(t) {
     tab = t;
     document.body.dataset.tab = t;
-    $('tab-design').classList.toggle('selected', t === 'design');
-    $('tab-data').classList.toggle('selected', t === 'data');
-    $('view-design').hidden = t !== 'design';
-    $('view-data').hidden = t !== 'data';
-    if (t === 'design') { renderLeft(); renderCanvas(); renderProps(); } else { renderDataList(); renderDataDetail(); }
+    ['design', 'data', 'preview', 'code'].forEach(n => {
+      $('tab-' + n).classList.toggle('selected', t === n);
+      $('view-' + n).hidden = t !== n;
+    });
+    if (t === 'design') { renderLeft(); renderCanvas(); renderProps(); } else if (t === 'data') { renderDataList(); renderDataDetail(); } else if (t === 'preview') renderPreview(); else renderCode();
+  }
+
+  // ----- aba Código -----
+  const CODE_LH = 18;
+  function codeScroll() {
+    const ta = $('code-text');
+    [$('code-hl'), $('code-gutter')].forEach(el => { el.scrollTop = ta.scrollTop; });
+    $('code-hl').scrollLeft = ta.scrollLeft;
+  }
+  function codeSync() {
+    const v = $('code-text').value;
+    $('code-gutter').textContent = Array.from({ length: v.split('\n').length }, (_, i) => i + 1).join('\n');
+    $('code-hl').innerHTML = highlightPas(v) + '\n';
+    codeScroll();
+  }
+  function renderCode() {
+    const ta = $('code-text');
+    const v = report.script || DEFAULT_SCRIPT;
+    if (ta.value !== v) ta.value = v;
+    codeSync();
+  }
+  function onCodeInput() {
+    const v = $('code-text').value;
+    report.script = v === DEFAULT_SCRIPT ? '' : v;
+    changed();
+    codeSync();
+  }
+  // vai até a procedure do evento, criando-a no script se faltar
+  function openProcedure(name) {
+    if (!NAME_RE.test(name)) { showAviso(t('app.informeUmNome')); return; }
+    hideAviso();
+    const r = insertProcedure(report.script, name);
+    if (r.script !== report.script) { report.script = r.script; changed(); }
+    setTab('code');
+    const ta = $('code-text');
+    ta.focus();
+    ta.setSelectionRange(r.offset, r.offset);
+    ta.scrollTop = Math.max(0, (ta.value.slice(0, r.offset).split('\n').length - 4) * CODE_LH);
+    codeScroll();
   }
 
   function renderAll() {
     $('report-name').value = report.name;
+    renderPageBar();
     renderLeft();
     renderCanvas();
     renderProps();
     renderDataList();
     renderDataDetail();
+    renderCode();
   }
 
   function load(r) {
     report = r;
-    sel = { band: null, obj: null };
+    pg = 0;
+    setSel(null, null);
+    dsIndex = 0;
+    editing = null;
+    renderAll();
+    saveDraft();
+    resetHist();
+  }
+
+  // .fr3 cru -> /api/import -> relatório; substitui o atual mantendo o histórico (desfazer volta)
+  async function importFr3(file) {
+    hideAviso();
+    let res;
+    try {
+      res = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await file.arrayBuffer() });
+    } catch (err) {
+      showAviso(t(t('app.falhaAoContatar'), err.message));
+      return;
+    }
+    const text = await res.text();
+    if (!res.ok) { showAviso(t(t('app.importacaoRecusada0'), text || 'HTTP ' + res.status)); return; }
+    try {
+      report = normalizeReport(JSON.parse(text));
+    } catch (err) {
+      showAviso(t(t('app.naoFoiPossivel'), file.name, err.message));
+      return;
+    }
+    pg = 0;
+    setSel(null, null);
     dsIndex = 0;
     editing = null;
     renderAll();
@@ -1183,18 +4183,38 @@ if (typeof document !== 'undefined') {
     try {
       res = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: serialize(report) });
     } catch (err) {
-      showAviso('Falha ao contatar o servidor: ' + err.message);
+      showAviso(t(t('app.falhaAoContatar'), err.message));
       return;
     }
     const text = await res.text();
-    if (!res.ok) { showAviso('Exportação recusada: ' + (text || 'HTTP ' + res.status)); return; }
+    if (!res.ok) { showAviso(t(t('app.exportacaoRecusada0'), text || 'HTTP ' + res.status)); return; }
     download(new Blob([text], { type: 'application/xml' }), safeFileName(report.name) + '.fr3');
   }
 
+  function applyStatic() {
+    if (!document.querySelectorAll) return;
+    document.documentElement.lang = LANG === 'en' ? 'en' : 'pt-BR';
+    document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = t(e.dataset.i18nTitle); });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(e => { e.placeholder = t(e.dataset.i18nPlaceholder); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAria)); });
+  }
+
   function init() {
+    try { setLang(localStorage.getItem('ofr.lang') || 'pt'); } catch (e) { /* sem armazenamento */ }
+    applyStatic();
+    $('lang').value = LANG;
+    $('lang').addEventListener('change', e => {
+      setLang(e.target.value);
+      try { localStorage.setItem('ofr.lang', LANG); } catch (err) { /* sem armazenamento */ }
+      applyStatic();
+      renderAll();
+      if (tab === 'preview') renderPreview();
+    });
     report = loadDraft() || newDefaultReport();
+    resetHist();
     $('report-name').addEventListener('input', e => { report.name = e.target.value; changed(); });
-    $('btn-new').addEventListener('click', () => { if (confirm('Descartar o relatório atual e começar um novo?')) load(newBlankReport()); });
+    $('btn-new').addEventListener('click', () => { if (confirm(t('app.descartarORelatorio'))) load(newBlankReport()); });
     $('btn-open').addEventListener('click', () => $('file-open').click());
     $('file-open').addEventListener('change', async e => {
       const f = e.target.files[0];
@@ -1204,27 +4224,84 @@ if (typeof document !== 'undefined') {
         load(normalizeReport(JSON.parse(await f.text())));
         hideAviso();
       } catch (err) {
-        showAviso('Não foi possível abrir ' + f.name + ': ' + err.message);
+        showAviso(t(t('app.naoFoiPossivel'), f.name, err.message));
       }
     });
     $('btn-save').addEventListener('click', () => download(new Blob([serialize(report, true)], { type: 'application/json' }), safeFileName(report.name) + '.ofr.json'));
     $('btn-export').addEventListener('click', exportFr3);
+    $('btn-open-fr3').addEventListener('click', () => $('file-fr3').click());
+    $('file-fr3').addEventListener('change', e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (f) importFr3(f);
+    });
+    $('btn-undo').addEventListener('click', undo);
+    $('btn-redo').addEventListener('click', redo);
+    $('zoom').addEventListener('change', e => setZoom(parseFloat(e.target.value)));
+    $('canvas').addEventListener('scroll', renderRulers);
+    $('canvas').addEventListener('wheel', e => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + (e.deltaY < 0 ? 1 : -1)))]);
+    }, { passive: false });
+    window.addEventListener('resize', renderRulers);
+    document.addEventListener('input', () => { typing = true; }, true);
+    document.addEventListener('input', () => { typing = false; });
+    document.addEventListener('change', flushSnap);
     $('aviso-close').addEventListener('click', hideAviso);
     $('tab-design').addEventListener('click', () => setTab('design'));
     $('tab-data').addEventListener('click', () => setTab('data'));
+    $('tab-preview').addEventListener('click', () => { pvN = 0; setTab('preview'); });
+    $('tab-code').addEventListener('click', () => setTab('code'));
+    $('btn-wizard').addEventListener('click', openWizard);
+    $('prev-page').addEventListener('change', e => { pvPage = +e.target.value; pvN = 0; renderPreview(); });
+    $('prev-prev').addEventListener('click', () => prevGo(pvN - 1));
+    $('prev-next').addEventListener('click', () => prevGo(pvN + 1));
+    $('prev-zoom').addEventListener('change', e => { pvZoom = +e.target.value; renderPreview(); });
+    $('code-text').addEventListener('input', onCodeInput);
+    $('code-text').addEventListener('scroll', codeScroll);
+    $('code-text').addEventListener('keydown', e => {
+      if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      const ta = $('code-text');
+      ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
+      onCodeInput();
+    });
     document.addEventListener('keydown', e => {
-      if (tab !== 'design' || editing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-      const b = selBand();
-      const o = selObj();
-      if (!o) return;
-      if (e.key === 'Delete') { e.preventDefault(); removeObject(b, o); return; }
+      if (editing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); return; }
+      if (tab !== 'design') return;
+      if (curPage().kind === 'Dialog') {
+        const c = selCtl();
+        if (!c) return;
+        if (e.key === 'Delete') { e.preventDefault(); removeControl(c); return; }
+        const st = e.shiftKey ? GRID : 1;
+        const dd = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+        if (!dd) return;
+        e.preventDefault();
+        c.left = Math.max(0, Math.min(c.left + dd[0], curPage().width - c.width));
+        c.top = Math.max(0, Math.min(c.top + dd[1], curPage().height - c.height));
+        changedSoft();
+        renderCanvas();
+        renderProps();
+        return;
+      }
+      const fn = mod && { c: copySel, x: cutSel, v: pasteSel, d: duplicateSel }[k];
+      if (fn) { e.preventDefault(); fn(); return; }
+      const objs = selObjs();
+      if (!objs.length) return;
+      if (e.key === 'Delete') { e.preventDefault(); removeSelected(); return; }
       const step = e.shiftKey ? GRID : 1;
       const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
       if (!d) return;
       e.preventDefault();
-      o.left = Math.max(0, o.left + d[0]);
-      o.top = Math.max(0, o.top + d[1]);
-      changed();
+      objs.forEach(o => {
+        o.left = Math.max(0, o.left + d[0]);
+        o.top = Math.max(0, o.top + d[1]);
+      });
+      changedSoft();
       renderCanvas();
       renderProps();
     });
