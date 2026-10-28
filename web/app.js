@@ -2089,6 +2089,8 @@ const I18N = {
     'tbl.valor': 'Valor',
     'ui.alturaDaBanda': 'Altura da banda',
     'ui.controles': 'Controles',
+    'ui.recursosExternos': 'Recursos externos',
+    'ui.semRecursosExternos': 'Nenhum recurso em ~/.config/open-fast-report/local/',
     'ui.arrasteParaO': 'Arraste para o formulário ou clique para inserir',
     'ui.arrasteParaUma': 'Arraste para uma banda ou clique para inserir na banda selecionada',
     'ui.criaUmaBanda': 'Cria uma banda filha e a liga à banda selecionada',
@@ -2518,6 +2520,8 @@ const I18N = {
     'tbl.valor': 'Value',
     'ui.alturaDaBanda': 'Band height',
     'ui.controles': 'Controls',
+    'ui.recursosExternos': 'External resources',
+    'ui.semRecursosExternos': 'No resources in ~/.config/open-fast-report/local/',
     'ui.arrasteParaO': 'Drag onto the form or click to insert',
     'ui.arrasteParaUma': 'Drag onto a band or click to insert in the selected band',
     'ui.criaUmaBanda': 'Creates a child band linked to the selected band',
@@ -3645,15 +3649,19 @@ if (typeof document !== 'undefined') {
     const box = $('left');
     box.textContent = '';
     if (curPage().kind === 'Dialog') {
+      const btns = ext => CONTROL_PALETTE.filter(d => !d.ext === !ext).map(({ id: k }) => h('button', {
+        type: 'button',
+        class: 'tool',
+        draggable: true,
+        title: t('ui.arrasteParaO'),
+        ondragstart: e => { dragData = { t: 'ctl', kind: k }; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'copy'; },
+        onclick: () => addControl(k),
+      }, paletteLabel(k)));
+      const ext = btns(true);
       box.append(
-        fold('l:controles', t('ui.controles'), true, h('div', { class: 'btn-col' }, CONTROL_PALETTE.map(({ id: k }) => h('button', {
-          type: 'button',
-          class: 'tool',
-          draggable: true,
-          title: t('ui.arrasteParaO'),
-          ondragstart: e => { dragData = { t: 'ctl', kind: k }; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'copy'; },
-          onclick: () => addControl(k),
-        }, paletteLabel(k))))),
+        fold('l:controles', t('ui.controles'), true, h('div', { class: 'btn-col' }, btns(false))),
+        // recursos que não vêm do repositório: <config>/open-fast-report/local/
+        fold('l:externos', t('ui.recursosExternos'), true, ext.length ? h('div', { class: 'btn-col' }, ext) : h('div', { class: 'muted' }, t('ui.semRecursosExternos'))),
         fold('l:arvore', t('err.relatorio'), true, h('section', { id: 'tree' })));
       renderTree();
       return;
@@ -4925,7 +4933,7 @@ if (typeof document !== 'undefined') {
     try {
       const res = await fetch('/local/paleta.json');
       if (res.ok) {
-        (await res.json()).forEach(([label, ...row]) => { CONTROL_PALETTE.push(paletteDef(row)); PALETTE_LABEL[row[0]] = label; });
+        (await res.json()).forEach(([label, ...row]) => { CONTROL_PALETTE.push({ ...paletteDef(row), ext: true }); PALETTE_LABEL[row[0]] = label; });
         renderAll();
       }
     } catch (err) {
