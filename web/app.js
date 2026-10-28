@@ -2327,7 +2327,6 @@ const I18N = {
     'app.desfazer': 'Desfazer',
     'app.refazerCtrlY': 'Refazer (Ctrl+Y)',
     'app.refazer': 'Refazer',
-    'app.novoPadrao': 'Novo padrão',
     'app.novoZerado': 'Novo zerado',
     'app.assistenteDeNovo': 'Assistente de novo relatório',
     'app.novoRelatorio': 'Novo relatório',
@@ -2756,7 +2755,6 @@ const I18N = {
     'app.desfazer': 'Undo',
     'app.refazerCtrlY': 'Redo (Ctrl+Y)',
     'app.refazer': 'Redo',
-    'app.novoPadrao': 'New from template',
     'app.novoZerado': 'New blank',
     'app.assistenteDeNovo': 'New report wizard',
     'app.novoRelatorio': 'New report',
@@ -4918,20 +4916,6 @@ if (typeof document !== 'undefined') {
     resetHist();
   }
 
-  // modelos/padrao.fr3 embutido no executável -> /api/padrao -> relatório novo
-  async function novoPadrao() {
-    if (!confirm(t('app.descartarORelatorio'))) return;
-    hideAviso();
-    try {
-      const res = await fetch('/api/padrao', { method: 'POST' });
-      const text = await res.text();
-      if (!res.ok) throw new Error(text || 'HTTP ' + res.status);
-      load(normalizeReport(JSON.parse(text)));
-    } catch (err) {
-      showAviso(t(t('app.naoFoiPossivel'), 'padrao.fr3', err.message));
-    }
-  }
-
   // .fr3 cru -> /api/import -> relatório; substitui o atual mantendo o histórico (desfazer volta)
   async function importFr3(file) {
     hideAviso();
@@ -5030,7 +5014,6 @@ if (typeof document !== 'undefined') {
     resetHist();
     $('report-name').addEventListener('input', e => { report.name = e.target.value; changed(); });
     $('btn-new').addEventListener('click', () => { if (confirm(t('app.descartarORelatorio'))) load(newBlankReport()); });
-    $('btn-new-padrao').addEventListener('click', novoPadrao);
     $('btn-open').addEventListener('click', () => $('file-open').click());
     $('file-open').addEventListener('change', async e => {
       const f = e.target.files[0];
