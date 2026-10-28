@@ -321,6 +321,15 @@ include_str!("../web/index.html")
 "/rolagem.js" => ("text/javascript; charset=utf-8", include_str!("../web/rolagem.js").into()),
 "/pascal.js" => ("text/javascript; charset=utf-8", include_str!("../web/pascal.js").into()),
 "/style.css" => ("text/css; charset=utf-8", include_str!("../web/style.css").into()),
+// extras que não vão pro repositório: <config>/open-fast-report/local/
+p if p.starts_with("/local/") => {
+let rel = &p[7..];
+if rel.split('/').any(|s| s.is_empty() || s.starts_with('.')) {
+return None;
+}
+let ctype = if rel.ends_with(".json") { JSON } else { "application/octet-stream" };
+(ctype, std::fs::read(config_dir().join("local").join(rel)).ok()?)
+}
 _ => return None,
 })
 }

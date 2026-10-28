@@ -51,6 +51,7 @@ const CONTROL_LABEL = { Button: 'Botão', Label: 'Rótulo', Edit: 'Campo de text
 const CONTROL_SIZE = { Button: [75, 25], Label: [83, 13], Edit: [121, 21], CheckBox: [97, 17], ComboBox: [145, 21], DateEdit: [145, 21], GroupBox: [185, 105], BitBtn: [75, 25], Custom: [120, 60] };
 // paleta da página de diálogo, com tamanho e atributos que o FastReport 6.7 (Omni) grava ao soltar cada controle; valor null = nome do controle
 const C_BTN = -16777201, C_WIN = -16777211;
+const paletteDef = ([id, kind, cls, w, hgt, own, extra]) => ({ id, kind, cls, w, h: hgt, caption: own === 'c', text: own === 't', extra: [['ShowHint', 'True']].concat(extra).map(([k, v]) => [k, v == null ? v : String(v)]) });
 const CONTROL_PALETTE = [
   ['Label', 'Label', '', 83, 13, 'c', [['Color', C_BTN]]],
   ['Edit', 'Edit', '', 121, 21, 't', [['Color', C_WIN], ['MaxLength', '0'], ['PasswordChar', '0']]],
@@ -71,7 +72,7 @@ const CONTROL_PALETTE = [
   ['MaskEdit', 'Custom', 'TfrxMaskEditControl', 121, 21, '', [['Color', C_WIN], ['MaxLength', '0'], ['Text', null]]],
   ['CheckListBox', 'Custom', 'TfrxCheckListBoxControl', 121, 97, '', [['Color', C_WIN], ['Items.Text', '']]],
   ['DBLookupComboBox', 'Custom', 'TfrxDBLookupComboBox', 181, 53, '', [['DropDownWidth', '0'], ['DropDownRows', '7']]],
-].map(([id, kind, cls, w, hgt, own, extra]) => ({ id, kind, cls, w, h: hgt, caption: own === 'c', text: own === 't', extra: [['ShowHint', 'True']].concat(extra).map(([k, v]) => [k, v == null ? v : String(v)]) }));
+].map(paletteDef);
 const PALETTE_LABEL = { Memo: 'Memo', RadioButton: 'Botão de opção', ListBox: 'Lista', Panel: 'Painel', PageControl: 'Abas', Image: 'Imagem', Bevel: 'Chanfro', SpeedButton: 'Botão rápido', MaskEdit: 'Campo com máscara', CheckListBox: 'Lista de marcação', DBLookupComboBox: 'Lista do banco' };
 const paletteLabel = id => CONTROL_LABEL[id] || PALETTE_LABEL[id];
 // rótulo do controle na interface: Custom com classe da paleta leva o nome dela
@@ -2328,6 +2329,7 @@ const I18N = {
     'app.refazerCtrlY': 'Refazer (Ctrl+Y)',
     'app.refazer': 'Refazer',
     'app.novoZerado': 'Novo zerado',
+    'app.novoPadrao': 'Novo padrão',
     'app.assistenteDeNovo': 'Assistente de novo relatório',
     'app.novoRelatorio': 'Novo relatório',
     'app.abrir': 'Abrir',
@@ -2756,6 +2758,7 @@ const I18N = {
     'app.refazerCtrlY': 'Redo (Ctrl+Y)',
     'app.refazer': 'Redo',
     'app.novoZerado': 'New blank',
+    'app.novoPadrao': 'New from template',
     'app.assistenteDeNovo': 'New report wizard',
     'app.novoRelatorio': 'New report',
     'app.abrir': 'Open',
@@ -4916,6 +4919,34 @@ if (typeof document !== 'undefined') {
     resetHist();
   }
 
+  // extras locais, fora do repositório: <config>/open-fast-report/local/paleta.json
+  // ([rótulo, id, kind, classe, w, h, 'c'|'t'|'', [[prop, valor]...]] por controle) e padrao.fr3
+  async function carregaLocal() {
+    try {
+      const res = await fetch('/local/paleta.json');
+      if (res.ok) {
+        (await res.json()).forEach(([label, ...row]) => { CONTROL_PALETTE.push(paletteDef(row)); PALETTE_LABEL[row[0]] = label; });
+        renderAll();
+      }
+    } catch (err) {
+      showAviso(t(t('app.naoFoiPossivel'), 'paleta.json', err.message));
+    }
+    try {
+      if ((await fetch('/local/padrao.fr3', { method: 'HEAD' })).ok) $('btn-new-padrao').hidden = false;
+    } catch (err) { /* sem servidor local */ }
+  }
+
+  async function novoPadrao() {
+    if (!confirm(t('app.descartarORelatorio'))) return;
+    try {
+      const res = await fetch('/local/padrao.fr3');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      importFr3(new File([await res.arrayBuffer()], 'padrao.fr3'));
+    } catch (err) {
+      showAviso(t(t('app.naoFoiPossivel'), 'padrao.fr3', err.message));
+    }
+  }
+
   // .fr3 cru -> /api/import -> relatório; substitui o atual mantendo o histórico (desfazer volta)
   async function importFr3(file) {
     hideAviso();
@@ -5014,6 +5045,7 @@ if (typeof document !== 'undefined') {
     resetHist();
     $('report-name').addEventListener('input', e => { report.name = e.target.value; changed(); });
     $('btn-new').addEventListener('click', () => { if (confirm(t('app.descartarORelatorio'))) load(newBlankReport()); });
+    $('btn-new-padrao').addEventListener('click', novoPadrao);
     $('btn-open').addEventListener('click', () => $('file-open').click());
     $('file-open').addEventListener('change', async e => {
       const f = e.target.files[0];
@@ -5105,6 +5137,7 @@ if (typeof document !== 'undefined') {
       renderProps();
     });
     renderAll();
+    carregaLocal();
   }
 
   init();
