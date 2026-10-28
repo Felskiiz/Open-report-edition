@@ -30,7 +30,7 @@ const RAW_BAND = '@raw';
 const MEMO_KINDS = ['Memo', 'SysMemo'];
 const OBJ_LABEL = { Memo: 'Texto', Line: 'Linha', Shape: 'Forma', Picture: 'Imagem', CheckBox: 'Caixa de seleção', Barcode: 'Código de barras', SysMemo: 'Texto do sistema', Gradient: 'Gradiente', Rich: 'Texto rico', SubReport: 'Subreport', CrossTab: 'Tabela cruzada', Raw: 'Componente' };
 const OBJ_SIZE = { Memo: [120, 18.89765], Line: [120, 0], Shape: [120, 40], Picture: [100, 100], CheckBox: [16, 16], Barcode: [160, 60], SysMemo: [120, 18.89765], Gradient: [120, 40], Rich: [160, 60], SubReport: [160, 40], CrossTab: [240, 80], Raw: [100, 40] };
-const CONNECTIONS = [['Ado', 'ADO'], ['Ibx', 'IBX'], ['Dbx', 'DBX'], ['Fib', 'FIB']];
+const CONNECTIONS = [['Fd', 'FireDAC'], ['Ado', 'ADO'], ['Ibx', 'IBX'], ['Dbx', 'DBX'], ['Fib', 'FIB']];
 const PARAM_TYPES = ['ftString', 'ftInteger', 'ftFloat', 'ftDate', 'ftDateTime', 'ftBoolean', 'ftCurrency'];
 const WHERE_OPS = ['=', '<>', '>', '<', '>=', '<=', 'LIKE', 'IN'];
 const ALIGNS = [['Left', 'Esquerda'], ['Center', 'Centro'], ['Right', 'Direita'], ['Justify', 'Justificado']];
@@ -128,7 +128,7 @@ const FR3_FUNCS = [
   ]],
 ];
 const SYSTEM_VARS = ['Page#', 'TotalPages#', 'Line#', 'Date', 'Time'];
-const FONTS = ['Arial', 'Tahoma', 'Verdana', 'Calibri', 'Times New Roman', 'Courier New'];
+const FONTS = ['Segoe UI', 'Arial', 'Tahoma', 'Verdana', 'Calibri', 'Times New Roman', 'Courier New'];
 const MEMO_H = OBJ_SIZE.Memo[1];
 const BAND_H = 22.67718;
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -296,7 +296,7 @@ function uniqueName(r, prefix) {
 }
 
 function defaultFont() {
-  return { name: 'Arial', size: 10, bold: false, italic: false, underline: false, strike: false, color: '#000000' };
+  return { name: 'Segoe UI', size: 8, bold: false, italic: false, underline: false, strike: false, color: '#000000' };
 }
 
 function defaultBorder(all) {
@@ -410,7 +410,7 @@ function newDefaultReport() {
   const r = {
     name: 'Clientes',
     variables: [],
-    datasets: [{ name: 'Clientes', connection: 'Ado', sql: 'select id, nome, cidade from clientes', fields: ['id', 'nome', 'cidade'] }],
+    datasets: [{ name: 'Clientes', connection: 'Dbx', sql: 'select id, nome, cidade from clientes', fields: ['id', 'nome', 'cidade'] }],
     pages: [{ name: 'Page1', paperWidth: 210, paperHeight: 297, margins: { left: 10, right: 10, top: 10, bottom: 10 }, bands: [] }],
   };
   const W = Math.round(contentWidth(r.pages[0]));
@@ -567,8 +567,8 @@ function normalizeReport(raw) {
     return r;
   };
   const normFont = f => unk(f, {
-    name: str(f.name, 'Arial'),
-    size: num(f.size, 10),
+    name: str(f.name, 'Segoe UI'),
+    size: num(f.size, 8),
     bold: !!f.bold,
     italic: !!f.italic,
     underline: !!f.underline,
@@ -723,14 +723,14 @@ function normalizeReport(raw) {
   });
   const conns = (Array.isArray(raw.connections) ? raw.connections : []).filter(c => c && typeof c === 'object').map((c, i) => unk(c, {
     name: str(c.name, 'Conn' + (i + 1)),
-    kind: pick(c.kind, CONNECTIONS.map(x => x[0]), 'Ado'),
+    kind: pick(c.kind, CONNECTIONS.map(x => x[0]), 'Dbx'),
     databaseName: str(c.databaseName, ''),
     loginPrompt: bool(c.loginPrompt, false),
     params: strList(c.params),
   }));
   const dsets = raw.datasets.map(d => unk(d, {
     name: str(d.name, 'Query1'),
-    connection: pick(d.connection, CONNECTIONS.map(c => c[0]), 'Ado'),
+    connection: pick(d.connection, CONNECTIONS.map(c => c[0]), 'Dbx'),
     sql: str(d.sql, ''),
     fields: Array.isArray(d.fields) ? d.fields.map(String) : [],
     database: optNe(d.database),
@@ -2287,7 +2287,8 @@ const I18N = {
     'app.desfazer': 'Desfazer',
     'app.refazerCtrlY': 'Refazer (Ctrl+Y)',
     'app.refazer': 'Refazer',
-    'app.novo': 'Novo',
+    'app.novoPadrao': 'Novo padrão',
+    'app.novoZerado': 'Novo zerado',
     'app.assistenteDeNovo': 'Assistente de novo relatório',
     'app.novoRelatorio': 'Novo relatório',
     'app.abrir': 'Abrir',
@@ -2706,7 +2707,8 @@ const I18N = {
     'app.desfazer': 'Undo',
     'app.refazerCtrlY': 'Redo (Ctrl+Y)',
     'app.refazer': 'Redo',
-    'app.novo': 'New',
+    'app.novoPadrao': 'New from template',
+    'app.novoZerado': 'New blank',
     'app.assistenteDeNovo': 'New report wizard',
     'app.novoRelatorio': 'New report',
     'app.abrir': 'Open',
@@ -2824,16 +2826,6 @@ if (typeof document !== 'undefined') {
     sel = last ? { band: bandOf(last).name, obj: last.name, objs, ctl: null } : { band: sel.band, obj: null, objs: [], ctl: null };
   }
 
-  function saveDraft() {
-    try { localStorage.setItem('ofr.draft', serialize(report)); } catch (e) { /* sem armazenamento */ }
-  }
-  function loadDraft() {
-    try {
-      const t = localStorage.getItem('ofr.draft');
-      return t ? normalizeReport(JSON.parse(t)) : null;
-    } catch (e) { return null; }
-  }
-
   // ----- histórico (desfazer/refazer): pilha de snapshots de serialize(report) -----
   function updateHist() {
     $('btn-undo').disabled = hist.i <= 0 && !pending;
@@ -2866,7 +2858,6 @@ if (typeof document !== 'undefined') {
   function syncExtra() { extraItems().forEach(it => extraSnap.set(it, dropChanged(it, extraSnap.get(it)))); }
   function changed() {
     syncExtra();
-    saveDraft();
     pending = true;
     if (typing) { clearTimeout(histTimer); histTimer = setTimeout(flushSnap, 600); updateHist(); } else flushSnap();
   }
@@ -2888,7 +2879,6 @@ if (typeof document !== 'undefined') {
     if (keep.ctl && ctlFind(curPage(), keep.ctl)) sel.ctl = keep.ctl;
     editing = null;
     dsIndex = Math.max(0, Math.min(dsIndex, report.datasets.length - 1));
-    saveDraft();
     renderAll();
     updateHist();
   }
@@ -2951,7 +2941,7 @@ if (typeof document !== 'undefined') {
 
   function addBand(kind) {
     const b = makeBand(report, kind);
-    insertBand(report, b);
+    insertBand(report, b, curPage());
     setSel(b.name, null);
     changed();
     renderLeft();
@@ -2964,7 +2954,7 @@ if (typeof document !== 'undefined') {
     if (!parent) { showAviso(t('ui.selecioneUmaBanda2')); return; }
     hideAviso();
     const c = makeBand(report, 'Child');
-    insertBand(report, c);
+    insertBand(report, c, curPage());
     parent.child = c.name;
     setSel(c.name, null);
     changed();
@@ -4035,7 +4025,7 @@ if (typeof document !== 'undefined') {
     }), t('props.fonte'))));
     if (f) {
       out.push(
-        row(t('props.fonte'), h('input', { type: 'text', value: f.name, list: 'fonts', oninput: e => { f.name = e.target.value || 'Arial'; edited(); } })),
+        row(t('props.fonte'), h('input', { type: 'text', value: f.name, list: 'fonts', oninput: e => { f.name = e.target.value || 'Segoe UI'; edited(); } })),
         h('datalist', { id: 'fonts' }, FONTS.map(n => h('option', { value: n }))),
         row(t('props.tamanho'), h('input', { type: 'number', min: 1, step: 1, value: f.size, oninput: e => { const v = parseFloat(e.target.value); if (v > 0) { f.size = v; edited(); } } })),
         colorField(t('props.cor'), f, 'color'),
@@ -4128,7 +4118,7 @@ if (typeof document !== 'undefined') {
         const f = o.font;
         box.append(
           exprRow(t('tbl.texto'), o, 'text', 'text', true),
-          row(t('props.fonte'), h('input', { type: 'text', value: f.name, list: 'fonts', oninput: e => { f.name = e.target.value || 'Arial'; edited(); } })),
+          row(t('props.fonte'), h('input', { type: 'text', value: f.name, list: 'fonts', oninput: e => { f.name = e.target.value || 'Segoe UI'; edited(); } })),
           h('datalist', { id: 'fonts' }, FONTS.map(n => h('option', { value: n }))),
           row(t('props.tamanho'), h('input', { type: 'number', min: 1, step: 1, value: f.size, oninput: e => { const v = parseFloat(e.target.value); if (v > 0) { f.size = v; edited(); } } })),
           colorField(t('props.cor'), f, 'color'),
@@ -4225,7 +4215,7 @@ if (typeof document !== 'undefined') {
   function addDataset() {
     let i = 1;
     while (report.datasets.some(d => d.name === 'Query' + i)) i++;
-    report.datasets.push({ name: 'Query' + i, connection: 'Ado', sql: '', fields: [], database: null, params: [], master: null });
+    report.datasets.push({ name: 'Query' + i, connection: 'Dbx', sql: '', fields: [], database: null, params: [], master: null });
     dsIndex = report.datasets.length - 1;
     changed();
     renderLeft();
@@ -4399,7 +4389,7 @@ if (typeof document !== 'undefined') {
     sec.append(h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => {
       let n = 1;
       while (allNames(report).has('Conn' + n)) n++;
-      report.connections.push({ name: 'Conn' + n, kind: 'Ado', databaseName: '', loginPrompt: false, params: [] });
+      report.connections.push({ name: 'Conn' + n, kind: 'Dbx', databaseName: '', loginPrompt: false, params: [] });
       changed();
       renderDataDetail();
     } }, t('data.adicionarConexao'))));
@@ -4876,8 +4866,21 @@ if (typeof document !== 'undefined') {
     dsIndex = 0;
     editing = null;
     renderAll();
-    saveDraft();
     resetHist();
+  }
+
+  // modelos/padrao.fr3 embutido no executável -> /api/padrao -> relatório novo
+  async function novoPadrao() {
+    if (!confirm(t('app.descartarORelatorio'))) return;
+    hideAviso();
+    try {
+      const res = await fetch('/api/padrao', { method: 'POST' });
+      const text = await res.text();
+      if (!res.ok) throw new Error(text || 'HTTP ' + res.status);
+      load(normalizeReport(JSON.parse(text)));
+    } catch (err) {
+      showAviso(t(t('app.naoFoiPossivel'), 'padrao.fr3', err.message));
+    }
   }
 
   // .fr3 cru -> /api/import -> relatório; substitui o atual mantendo o histórico (desfazer volta)
@@ -4974,10 +4977,11 @@ if (typeof document !== 'undefined') {
       if (tab === 'preview') renderPreview();
     });
     initChrome();
-    report = loadDraft() || newDefaultReport();
+    report = newBlankReport();
     resetHist();
     $('report-name').addEventListener('input', e => { report.name = e.target.value; changed(); });
     $('btn-new').addEventListener('click', () => { if (confirm(t('app.descartarORelatorio'))) load(newBlankReport()); });
+    $('btn-new-padrao').addEventListener('click', novoPadrao);
     $('btn-open').addEventListener('click', () => $('file-open').click());
     $('file-open').addEventListener('change', async e => {
       const f = e.target.files[0];

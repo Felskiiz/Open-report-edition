@@ -87,6 +87,7 @@ pub fn to_fr3_at(r: &Report, unix_secs: f64) -> String {
     );
     for (i, c) in r.connections.iter().enumerate() {
         let (class, key) = match c.kind {
+            Connection::Fd => ("TfrxFDDatabase", "DatabaseName"),
             Connection::Ado => ("TfrxADODatabase", "DatabaseName"),
             Connection::Ibx => ("TfrxIBXDatabase", "DatabaseName"),
             Connection::Dbx => ("TfrxDBXDatabase", "ConnectionName"),
@@ -108,6 +109,7 @@ pub fn to_fr3_at(r: &Report, unix_secs: f64) -> String {
     for (i, d) in r.datasets.iter().enumerate() {
         let class = match (&d.component, d.connection) {
             (Some(c), _) if !c.is_empty() => c.as_str(),
+            (_, Connection::Fd) => "TfrxFDQuery",
             (_, Connection::Ado) => "TfrxADOQuery",
             (_, Connection::Ibx) => "TfrxIBXQuery",
             (_, Connection::Dbx) => "TfrxDBXQuery",
@@ -137,7 +139,9 @@ pub fn to_fr3_at(r: &Report, unix_secs: f64) -> String {
         if let Some(m) = d.master.as_ref().filter(|s| !s.is_empty()) {
             a.push(("Master", m.clone()));
         }
-        let as_el = d.params_as_element && !d.params.is_empty();
+        // O FireDAC do VCL lê os parâmetros só como elemento <Parameters>, não no PropData.
+        let as_el =
+            (d.params_as_element || d.connection == Connection::Fd) && !d.params.is_empty();
         if !d.params.is_empty() && !as_el {
             a.push(("PropData", prop_data(left, top, &d.params)));
         }
@@ -213,7 +217,22 @@ pub fn to_fr3_at(r: &Report, unix_secs: f64) -> String {
 
         let width = (p.paper_width - p.margins.left - p.margins.right) * MM_TO_PX;
         let mut top = GAP;
+        // O VCL tira as bandas de grupo e liga cada Footer à banda de dados logo acima:
+        // Footer sai colado ao MasterData e DetailFooter ao DetailData.
+        let mut bands: Vec<&Band> = Vec::new();
         for b in &p.bands {
+            let data = match b.kind {
+                BandKind::Footer => BandKind::MasterData,
+                BandKind::DetailFooter => BandKind::DetailData,
+                _ => {
+                    bands.push(b);
+                    continue;
+                }
+            };
+            let i = bands.iter().rposition(|x| x.kind == data).map_or(bands.len(), |i| i + 1);
+            bands.insert(i, b);
+        }
+        for b in bands {
             let kind = format!("{:?}", b.kind);
             let mut a = vec![
                 ("Name", b.name.clone()),
@@ -272,6 +291,12 @@ pub fn to_fr3_at(r: &Report, unix_secs: f64) -> String {
                     a.push((name, "False".into()));
                 }
             }
+            // O VCL não tem TfrxDetailHeader/Footer: Header antes e Footer depois do DetailData.
+            let kind = match kind.as_str() {
+                "DetailHeader" => "Header",
+                "DetailFooter" => "Footer",
+                k => k,
+            };
             x.open_x(
                 &format!("Tfrx{kind}"),
                 &a,
@@ -348,14 +373,26 @@ fn dialog_page(x: &mut Xml, p: &Page, pi: usize) {
     } else {
         p.name.clone()
     };
+    // O modelo guarda a área interna; Width/Height do VCL somam borda (16) e título (39).
+    let (w, h) = (
+        if p.width > 0.0 { p.width } else { 320.0 },
+        if p.height > 0.0 { p.height } else { 240.0 },
+    );
     let a: Attrs = vec![
         ("Name", name),
+        ("Font.Charset", "1".into()),
+        ("Font.Color", "0".into()),
+        ("Font.Height", "-11".into()),
+        ("Font.Name", "Tahoma".into()),
+        ("Font.Style", "0".into()),
         ("BorderStyle", "bsDialog".into()),
         ("Caption", p.caption.clone()),
-        ("Height", num(if p.height > 0.0 { p.height } else { 240.0 })),
+        ("Height", num(h + 39.0)),
+        ("ClientHeight", num(h)),
         ("Left", "0".into()),
         ("Top", "0".into()),
-        ("Width", num(if p.width > 0.0 { p.width } else { 320.0 })),
+        ("Width", num(w + 16.0)),
+        ("ClientWidth", num(w)),
         ("Position", "poScreenCenter".into()),
     ];
     x.open_x(
@@ -1637,6 +1674,36 @@ mod tests {
         let q = linha(&s, "TfrxADOQuery");
         tem(q, &["PropData=\"05704C6566740228", "Left=\"40\""]);
         tem(q, &[&hex(b"Parameters")]);
+    }
+
+    #[test]
+    fn footer_colado_ao_master_data() {
+        let j = r#"{"name":"R","datasets":[],"pages":[{"name":"P","bands":[
+            {"name":"G","kind":"GroupHeader","height":20,"objects":[]},
+            {"name":"M","kind":"MasterData","height":20,"objects":[]},
+            {"name":"DH","kind":"DetailHeader","height":20,"objects":[]},
+            {"name":"D","kind":"DetailData","height":20,"objects":[]},
+            {"name":"DF","kind":"DetailFooter","height":20,"objects":[]},
+            {"name":"GF","kind":"GroupFooter","height":20,"objects":[]},
+            {"name":"F","kind":"Footer","height":20,"objects":[]}]}]}"#;
+        let s = to_fr3_at(&serde_json::from_str(j).unwrap(), 0.0);
+        let at = |n: &str| s.find(&format!("Name=\"{n}\"")).unwrap();
+        let o = ["G", "M", "F", "DH", "D", "DF", "GF"].map(at);
+        assert!(o.windows(2).all(|w| w[0] < w[1]), "{s}");
+    }
+
+    #[test]
+    fn fd_params_em_elemento_e_dialogo_com_area_interna() {
+        let j = r#"{"name":"R","page":{"bands":[]},"datasets":[{"name":"Q","connection":"Fd","sql":"s","fields":[],
+            "params":[{"name":"A","expression":"1"}]}],
+            "pages":[{"name":"Page1","bands":[]},{"name":"D","kind":"Dialog","caption":"F","width":300,"height":200,"controls":[]}]}"#;
+        let r: Report = serde_json::from_str(j).unwrap();
+        let s = to_fr3_at(&r, 0.0);
+        let q = linha(&s, "TfrxFDQuery");
+        sem(q, &["PropData"]);
+        tem(&s, &["<Parameters>", "<item Name=\"A\""]);
+        let d = linha(&s, "TfrxDialogPage");
+        tem(d, &["Width=\"316\"", "ClientWidth=\"300\"", "Height=\"239\"", "ClientHeight=\"200\"", "Font.Name=\"Tahoma\""]);
     }
 
     #[test]

@@ -53,6 +53,8 @@ struct Ctx<'a> {
     alias: BTreeMap<String, String>,
     /// Datasets referenciados e os campos vistos nas expressões.
     used: Vec<(String, Vec<String>)>,
+    /// Fonte da página atual: herdada pelo memo sem Font.* nem ParentFont="False".
+    page_font: Font,
 }
 
 impl Ctx<'_> {
@@ -547,7 +549,9 @@ fn object(n: N, ctx: &mut Ctx<'_>) -> Option<Obj> {
                 .attribute("Text")
                 .or(n.attribute("Memo.Text"))
                 .unwrap_or(""));
-            o.font = font(n, "");
+            let own = n.attribute("ParentFont") == Some("False")
+                || n.attributes().any(|a| a.name().starts_with("Font."));
+            o.font = if own { font(n, "") } else { ctx.page_font.clone() };
             o.align = match n.attribute("HAlign") {
                 Some("haCenter") => HAlign::Center,
                 Some("haRight") => HAlign::Right,
@@ -902,16 +906,26 @@ fn page(n: N, i: usize, ctx: &mut Ctx<'_>) -> Page {
     if n.tag_name().name() == "TfrxDialogPage" {
         p.kind = PageKind::Dialog;
         p.caption = s(n, "Caption");
-        p.width = num(n, "Width").unwrap_or(0.0);
-        p.height = num(n, "Height").unwrap_or(0.0);
+        // área interna: ClientWidth/Height, ou Width/Height menos borda (16) e título (39)
+        p.width = num(n, "ClientWidth")
+            .or_else(|| num(n, "Width").map(|v| v - 16.0))
+            .unwrap_or(0.0);
+        p.height = num(n, "ClientHeight")
+            .or_else(|| num(n, "Height").map(|v| v - 39.0))
+            .unwrap_or(0.0);
         p.controls = n
             .children()
             .filter(|c| c.is_element())
             .filter_map(control)
             .collect();
-        p.extra = extra(n, &["Name", "Caption", "Width", "Height"], true);
+        p.extra = extra(
+            n,
+            &["Name", "Caption", "Width", "Height", "ClientWidth", "ClientHeight"],
+            true,
+        );
         return p;
     }
+    ctx.page_font = font(n, "");
     let (mut w, mut h) = (
         num(n, "PaperWidth").unwrap_or(210.0),
         num(n, "PaperHeight").unwrap_or(297.0),
@@ -975,6 +989,59 @@ fn page(n: N, i: usize, ctx: &mut Ctx<'_>) -> Page {
     }
     bands.sort_by(|a, b| a.0.total_cmp(&b.0));
     p.bands = bands.into_iter().map(|(_, b)| b).collect();
+    // Header cuja próxima banda de dados é DetailData é do detalhe; Footer é do detalhe
+    // quando a banda logo acima (fora grupo e Child) é DetailData.
+    let data = |b: &Band| matches!(b.kind, BandKind::MasterData | BandKind::DetailData);
+    let skip = |b: &Band| {
+        matches!(b.kind, BandKind::GroupHeader | BandKind::GroupFooter | BandKind::Child)
+    };
+    for i in 0..p.bands.len() {
+        let detail = match p.bands[i].kind {
+            BandKind::Header => p.bands[i + 1..].iter().find(|b| data(b)),
+            BandKind::Footer => p.bands[..i]
+                .iter()
+                .rev()
+                .find(|b| !skip(b)),
+            _ => continue,
+        }
+        .is_some_and(|b| b.kind == BandKind::DetailData);
+        if detail {
+            p.bands[i].kind = match p.bands[i].kind {
+                BandKind::Header => BandKind::DetailHeader,
+                _ => BandKind::DetailFooter,
+            };
+        }
+    }
+    // Footer colado ao MasterData (ordem do VCL) volta para depois do detalhe e do grupo.
+    let mut i = 0;
+    while i < p.bands.len() {
+        let master = p.bands[i].kind == BandKind::Footer
+            && p.bands[..i]
+                .iter()
+                .rev()
+                .find(|b| !skip(b))
+                .is_some_and(|b| b.kind == BandKind::MasterData);
+        let mut j = i + 1;
+        while master
+            && j < p.bands.len()
+            && matches!(
+                p.bands[j].kind,
+                BandKind::DetailHeader
+                    | BandKind::DetailData
+                    | BandKind::DetailFooter
+                    | BandKind::Child
+                    | BandKind::GroupFooter
+            )
+        {
+            j += 1;
+        }
+        if j > i + 1 {
+            let b = p.bands.remove(i);
+            p.bands.insert(j - 1, b);
+        } else {
+            i += 1;
+        }
+    }
     p
 }
 
@@ -982,6 +1049,7 @@ fn page(n: N, i: usize, ctx: &mut Ctx<'_>) -> Page {
 
 fn conn_kind(tag: &str, suffix: &str) -> Option<Connection> {
     match tag.strip_prefix("Tfrx")?.strip_suffix(suffix)? {
+        "FD" => Some(Connection::Fd),
         "ADO" => Some(Connection::Ado),
         "IBX" => Some(Connection::Ibx),
         "DBX" => Some(Connection::Dbx),
@@ -1474,7 +1542,10 @@ mod tests {
             ("ClinID", "ftInteger", "<Mestre.\"ID\">")
         );
         assert_eq!(r.datasets.len(), 2);
-        assert_eq!(r.datasets[1].component.as_deref(), Some("TfrxFDQuery"));
+        assert_eq!(
+            (r.datasets[1].connection, r.datasets[1].component.as_deref()),
+            (Connection::Fd, None)
+        );
         assert_eq!(r.datasets[0].component, None);
         assert_eq!(r.pages[0].bands[0].dataset.as_deref(), Some("Cli"));
         assert!(avisos.is_empty());
@@ -1569,7 +1640,7 @@ mod tests {
         let p = &r.pages[0];
         assert_eq!(
             (p.kind, p.caption.as_str(), p.width, p.height),
-            (PageKind::Dialog, "Filtro", 300.0, 139.0)
+            (PageKind::Dialog, "Filtro", 284.0, 100.0)
         );
         assert_eq!(p.controls.len(), 5);
         assert_eq!(p.controls[0].kind, ControlKind::Edit);
@@ -1633,12 +1704,41 @@ mod tests {
     }
 
     #[test]
+    fn detalhe_vira_header_footer_e_volta() {
+        let (r, _) = importa(
+            r#"<TfrxReportPage Name="P1"><TfrxHeader Name="H" Top="0" Height="10"/><TfrxMasterData Name="M" Top="20" Height="10"/><TfrxFooter Name="F" Top="30" Height="10"/><TfrxHeader Name="DH" Top="40" Height="10"/><TfrxDetailData Name="D" Top="60" Height="10"/><TfrxFooter Name="DF" Top="80" Height="10"/></TfrxReportPage>"#,
+        );
+        let k: Vec<_> = r.pages[0].bands.iter().map(|b| b.kind).collect();
+        assert_eq!(
+            k,
+            [
+                BandKind::Header,
+                BandKind::MasterData,
+                BandKind::DetailHeader,
+                BandKind::DetailData,
+                BandKind::DetailFooter,
+                BandKind::Footer
+            ]
+        );
+        let xml = fr3_de(&r);
+        assert!(!xml.contains("TfrxDetailHeader") && !xml.contains("TfrxDetailFooter"));
+        assert!(xml.find("Name=\"F\"") < xml.find("Name=\"DH\""), "{xml}");
+        assert!(
+            xml.contains("<TfrxHeader Name=\"DH\"") && xml.contains("<TfrxFooter Name=\"DF\""),
+            "{xml}"
+        );
+    }
+
+    #[test]
     fn dataset_fd_com_extra_e_volta() {
         let (r, _) = importa(
             r#"<TfrxDataPage Name="Data"><TfrxFDQuery Name="qry" UserName="qry" CloseDataSource="False" Foo="x" SQL.Text="select a from t" Left="7" Top="9"/></TfrxDataPage>"#,
         );
         let d = &r.datasets[0];
-        assert_eq!(d.component.as_deref(), Some("TfrxFDQuery"));
+        assert_eq!(
+            (d.connection, d.component.as_deref()),
+            (Connection::Fd, None)
+        );
         assert_eq!(d.sql, "select a from t");
         let ex: Vec<_> = d
             .extra

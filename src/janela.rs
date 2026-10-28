@@ -340,6 +340,10 @@ let raw = base64::engine::general_purpose::STANDARD.decode(body).map_err(|e| e.t
 let r = fr3_import::from_fr3(&fr3_import::decode_bytes(&raw))?;
 Ok((JSON, serde_json::to_vec(&r).map_err(|e| e.to_string())?))
 }
+"/api/padrao" => {
+let r = fr3_import::from_fr3(&fr3_import::decode_bytes(include_bytes!("../modelos/padrao.fr3")))?;
+Ok((JSON, serde_json::to_vec(&r).map_err(|e| e.to_string())?))
+}
 "/api/fields" => {
 let q: FieldsReq = serde_json::from_str(body).map_err(|e| e.to_string())?;
 Ok((JSON, serde_json::to_vec(&sql::detect_fields(&q.sql)).map_err(|e| e.to_string())?))

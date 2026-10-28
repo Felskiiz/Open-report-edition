@@ -158,6 +158,7 @@ fn ft_string() -> String {
 /// Componente de query do FastReport gerado no TfrxDataPage.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum Connection {
+    Fd,
     Ado,
     Ibx,
     Dbx,
