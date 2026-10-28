@@ -47,7 +47,7 @@ pub fn to_fr3_at(r: &Report, unix_secs: f64) -> String {
     };
     h.push(("ScriptLanguage", "PascalScript".into()));
     h.push(("ScriptText.Text", script));
-    x.open_x("TfrxReport", &h, &r.extra, &NO_EVENTS, false);
+    x.open_x("TfrxReport", &h, &r.extra, &r.events, false);
     x.open("Datasets", &[], false);
     for d in &r.datasets {
         x.open(

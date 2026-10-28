@@ -43,14 +43,14 @@ const GRADIENTS = [['Horizontal', 'Horizontal'], ['Vertical', 'Vertical'], ['Ell
 const ROTATIONS = [0, 90, 180, 270];
 // milímetros, em retrato
 const PAPERS = [['A4', 210, 297], ['A3', 297, 420], ['A5', 148, 210], ['Letter', 215.9, 279.4], ['Legal', 215.9, 355.6], ['B5', 176, 250]];
-const EVENT_NAMES = ['OnBeforePrint', 'OnAfterPrint', 'OnAfterData', 'OnPreviewClick'];
+const EVENT_NAMES = ['OnBeforePrint', 'OnAfterPrint', 'OnAfterData', 'OnPreviewClick', 'OnPreviewDblClick', 'OnMouseEnter', 'OnMouseLeave', 'OnMouseDown', 'OnMouseUp'];
 const CONTROL_KINDS = ['Button', 'Label', 'Edit', 'CheckBox', 'ComboBox', 'DateEdit', 'GroupBox', 'BitBtn'];
 const CONTROL_KINDS_ALL = CONTROL_KINDS.concat('Custom');
 const CAPTION_KINDS = ['Button', 'Label', 'CheckBox', 'GroupBox', 'BitBtn', 'Custom'];
 const CONTROL_LABEL = { Button: 'Botão', Label: 'Rótulo', Edit: 'Campo de texto', CheckBox: 'Caixa de seleção', ComboBox: 'Lista suspensa', DateEdit: 'Data', GroupBox: 'Moldura', BitBtn: 'Botão com glifo', Custom: 'Componente' };
 const CONTROL_SIZE = { Button: [76, 24], Label: [64, 16], Edit: [120, 20], CheckBox: [96, 16], ComboBox: [120, 20], DateEdit: [120, 20], GroupBox: [200, 120], BitBtn: [76, 24], Custom: [120, 60] };
-const CONTROL_EVENTS = ['OnClick', 'OnChange', 'OnEnter', 'OnExit'];
-const DIALOG_EVENTS = ['OnShow', 'OnActivate'];
+const CONTROL_EVENTS = ['OnClick', 'OnDblClick', 'OnChange', 'OnEnter', 'OnExit', 'OnKeyDown', 'OnKeyPress', 'OnKeyUp', 'OnMouseDown', 'OnMouseMove', 'OnMouseUp'];
+const DIALOG_EVENTS = ['OnShow', 'OnHide', 'OnActivate', 'OnDeactivate', 'OnClick', 'OnDblClick', 'OnKeyDown', 'OnKeyPress', 'OnKeyUp', 'OnMouseDown', 'OnMouseMove', 'OnMouseUp', 'OnResize'];
 const DEFAULT_SCRIPT = 'begin\n\nend.';
 const PNG_RE = /^data:image\/png;base64,/;
 const FORMAT_KINDS = ['Numeric', 'DateTime', 'Boolean', 'Text'];
@@ -754,6 +754,7 @@ function normalizeReport(raw) {
     datasets: dsets,
     pages,
     script: str(raw.script, ''),
+    events: normEvents(raw.events),
     description: str(raw.description, ''),
     author: str(raw.author, ''),
     styles: (Array.isArray(raw.styles) ? raw.styles : []).filter(x => x && typeof x === 'object').map((x, i) => unk(x, {
@@ -1146,9 +1147,144 @@ function findDs(r, name) {
   return r.datasets.find(d => d.name === name) || r.datasets.find(d => d.name.toLowerCase() === String(name).toLowerCase());
 }
 
+// dados do banco da prévia: nome do dataset -> {key, rows, error}; só valem com liveOn
+let liveOn = false;
+let liveBusy = null;
+const liveRows = new Map();
+const LIVE_LIMIT = 1000, LIVE_MASTER_ROWS = 100, DB_TEST_LIMIT = 500;
+const MASTER_RE = /<\s*([A-Za-z_]\w*)\."([^"]+)"\s*>/;
+
+function liveHas(name) {
+  const e = liveOn ? liveRows.get(name) : null;
+  return !!(e && e.rows);
+}
+
 function sampleRows(r, name) {
   const d = findDs(r, name);
-  return d && Array.isArray(d.sample) ? d.sample : [];
+  if (!d) return [];
+  const e = liveOn ? liveRows.get(d.name) : null;
+  if (e && e.rows) return e.rows;
+  return Array.isArray(d.sample) ? d.sample : [];
+}
+
+// valor de um param sem contexto de linha: constante, variável ou token; null se vazio, se cita outro dataset ou se falha
+function paramValue(r, p) {
+  const e = String(p.expression || '').trim();
+  if (!e || MASTER_RE.test(e) || FIELD_RE.test(e)) return null;
+  const q = /^'(.*)'$/.exec(e);
+  if (q) return q[1];
+  if (/^-?\d+(\.\d+)?$/.test(e)) return Number(e);
+  const st = { report: r, now: new Date(), page: 0, stop: false }, ctx = { cur: {}, scope: {}, master: null, line: null };
+  const tk = /^\[([^\[\]]+)\]$/.exec(e) || /^<([^<>]+)>$/.exec(e);
+  let v;
+  try { v = evalToken(tk ? tk[1] : e, ctx, st); if (v === undefined && e.includes('[')) v = evalText(e, ctx, st); } catch (err) { return null; }
+  return v === undefined || v === '' || (typeof v === 'string' && v.includes(TOTAL_MARK)) ? null : v;
+}
+
+// texto/valor -> valor SQL pelo tipo do param; vazio = null
+function typedValue(p, v) {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string') return v;
+  if (['ftInteger', 'ftFloat', 'ftCurrency'].includes(p.dataType)) { const n = Number(v.replace(',', '.')); return v.trim() && isFinite(n) ? n : v; }
+  if (p.dataType === 'ftBoolean') return /^(true|1|sim|yes)$/i.test(v.trim()) ? true : /^(false|0|n[aã]o|no)$/i.test(v.trim()) ? false : v;
+  return v;
+}
+
+// vals: nome -> valor já resolvido (sobrepõe a expressão); o resto vem de paramValue
+function dbParams(r, d, vals) {
+  return d.params.map(p => ({ name: p.name, value: typedValue(p, Object.prototype.hasOwnProperty.call(vals, p.name) ? vals[p.name] : paramValue(r, p)) }));
+}
+
+function connOf(r, d) {
+  const c = r.connections.find(x => x.name === d.database) || (r.connections.length === 1 ? r.connections[0] : null);
+  return c ? { kind: c.kind, databaseName: c.databaseName, params: c.params } : null;
+}
+
+async function queryDb(r, d, params, limit) {
+  const conn = connOf(r, d);
+  if (!conn) throw new Error(t('data.escolhaConexao'));
+  let res, text;
+  try {
+    res = await fetch('/api/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conn, sql: d.sql, params, limit }) });
+    text = await res.text();
+  } catch (err) { throw new Error(t('data.semBackend')); }
+  if (res.status === 404) throw new Error(t('data.semBackend'));
+  if (!res.ok) throw new Error(text || 'HTTP ' + res.status);
+  let out;
+  try { out = JSON.parse(text); } catch (err) { throw new Error(t('data.semBackend')); }
+  if (!out || !Array.isArray(out.rows)) throw new Error(t('data.semBackend'));
+  out.fields = Array.isArray(out.fields) ? out.fields.map(String) : [];
+  return out;
+}
+
+// mestre do dataset pelos params `<Mestre."campo">` (o primeiro) e os params ligados a ele
+function liveLinks(r, d) {
+  let master = null;
+  const links = [];
+  d.params.forEach(p => {
+    const m = MASTER_RE.exec(p.expression);
+    const md = m && findDs(r, m[1]);
+    if (!md || md === d) return;
+    if (!master) master = md;
+    if (md === master) links.push({ p, field: m[2] });
+  });
+  return { master, links };
+}
+
+// chave que invalida o cache: conexão, SQL, params, variáveis e a chave do mestre
+function liveKey(r, d) {
+  const m = liveLinks(r, d).master, me = m && liveRows.get(m.name);
+  return JSON.stringify([connOf(r, d), d.sql, d.params.map(p => [p.name, p.dataType, p.expression]), r.variables, me ? me.key : null]);
+}
+
+// datasets da página com SQL, mestres antes dos detalhes
+function liveNames(r, pageIndex) {
+  const pd = r.pages[pageIndex], out = [], seen = new Set();
+  if (!pd) return out;
+  const add = d => {
+    if (!d || seen.has(d)) return;
+    seen.add(d);
+    add(liveLinks(r, d).master);
+    if (d.sql.trim()) out.push(d);
+  };
+  pd.bands.forEach(b => { add(b.dataset && findDs(r, b.dataset)); b.objects.forEach(o => add(o.dataset && findDs(r, o.dataset))); });
+  return out;
+}
+
+function liveNeeds(r, pageIndex) {
+  return liveNames(r, pageIndex).filter(d => { const e = liveRows.get(d.name); return !e || e.key !== liveKey(r, d); });
+}
+
+// busca do banco os datasets da página; erro num dataset fica no cache e não barra os outros
+async function liveLoad(r, pageIndex) {
+  for (const d of liveNames(r, pageIndex)) {
+    const key = liveKey(r, d), old = liveRows.get(d.name);
+    if (old && old.key === key) continue;
+    const { master, links } = liveLinks(r, d);
+    try {
+      let rows = [];
+      if (!master) rows = (await queryDb(r, d, dbParams(r, d, {}), LIVE_LIMIT)).rows;
+      else {
+        const done = new Set();
+        for (const mrow of sampleRows(r, master.name).slice(0, LIVE_MASTER_ROWS)) {
+          const vals = {};
+          links.forEach(l => { vals[l.p.name] = rowGet(mrow, l.field); });
+          const k = JSON.stringify(vals);
+          if (done.has(k)) continue;
+          done.add(k);
+          const res = await queryDb(r, d, dbParams(r, d, vals), LIVE_LIMIT);
+          res.rows.forEach(x => {
+            const o = Object.assign({}, x);
+            links.forEach(l => { if (findKey(o, l.p.name) === undefined) o[l.p.name] = vals[l.p.name]; });
+            rows.push(o);
+          });
+        }
+      }
+      liveRows.set(d.name, { key, rows });
+    } catch (err) {
+      liveRows.set(d.name, { key, rows: null, error: err.message });
+    }
+  }
 }
 
 // linhas do detalhe para o registro mestre: filtra pelos params cuja expressão cita o mestre; sem ligação, devolve tudo
@@ -1199,6 +1335,10 @@ function evalToken(tok, ctx, st) {
   if (m) return fieldValue(ctx, st.report, m[1], m[2]);
   m = AGG_RE.exec(t);
   if (m) return aggregate(m[1].toUpperCase(), m[2].trim(), ctx, st);
+  if (st.rt) {
+    const v = st.rt.getVar(t);
+    return v !== undefined ? v : st.rt.expr(t);
+  }
   const v = st.report.variables.find(x => x.name === t);
   if (!v) return undefined;
   const s = v.value.trim(), q = /^'(.*)'$/.exec(s);
@@ -1206,10 +1346,12 @@ function evalToken(tok, ctx, st) {
 }
 
 function evalText(text, ctx, st, fm) {
+  if (st.rt) st.rt.ctx = ctx;
   return String(text).replace(/\[([^\[\]]+)\]/g, (all, tok) => {
     const v = evalToken(tok, ctx, st);
     if (v === undefined) return all;
     if (fm) return formatValue(v, fm);
+    if (typeof v === 'boolean') return v ? 'True' : 'False';
     return typeof v === 'number' ? String(Math.round(v * 100) / 100) : v == null ? '' : String(v);
   });
 }
@@ -1223,36 +1365,67 @@ function evalCond(cond, ctx, st) {
 const FLOW_KINDS = ['Header', 'GroupHeader', 'MasterData', 'DetailHeader', 'DetailData', 'DetailFooter', 'GroupFooter', 'Footer'];
 
 // executa a página `pageIndex` com os `sample` dos datasets -> [página], cada página = [{left, top, width, height, text, kind, band, obj}] em px (origem no canto do papel)
+// opts.rt: runtime do script (eventos de página, banda e objeto; Engine); opts.base: páginas já geradas antes; opts.keepTotal: TotalPages# fica para quem chamou
 function runReport(report, pageIndex, opts) {
+  opts = opts || {};
   const pd = report.pages[pageIndex || 0];
   if (!pd || pd.kind === 'Dialog') return [];
-  const st = { report, now: (opts && opts.now) || new Date(), page: 0, stop: false };
+  const rt = opts.rt || null, base = opts.base || 0;
+  const st = { report, now: opts.now || new Date(), page: 0, stop: false, rt };
   const H = pd.paperHeight * PX_PER_MM, ml = pd.margins.left * PX_PER_MM, mt = pd.margins.top * PX_PER_MM, mb = pd.margins.bottom * PX_PER_MM;
-  const live = b => !!b && b.visible && b.objects.some(o => o.visible);
-  const bands = pd.bands.filter(live);
-  const one = k => bands.find(b => b.kind === k);
+  const halt = () => st.stop || !!(rt && rt.stopped);
+  // a estrutura usa todas as bandas; a visibilidade vale na hora de imprimir, depois do OnBeforePrint
+  const one = k => pd.bands.find(b => b.kind === k);
   const childOf = b => (b.child ? pd.bands.find(x => x.kind === 'Child' && x.name === b.child) : null);
-  const chain = b => { const out = [b]; for (let c = childOf(b); c && live(c) && out.length < 10 && !out.includes(c); c = childOf(c)) out.push(c); return out; };
   const title = one('ReportTitle'), ph = one('PageHeader'), pf = one('PageFooter'), sum = one('ReportSummary');
-  const fh = pf ? pf.height : 0, limit = H - mb - fh;
+  const fh = pf && pf.visible ? pf.height : 0, limit = H - mb - fh;
   const pages = [], reprint = [];
   let items = null, y = 0, used = false, last = { cur: {}, scope: {}, master: null, line: null };
-  const put = (b, ctx, top) => b.objects.forEach(o => {
-    if (!o.visible) return;
-    let text = '';
-    if (o.kind === 'Memo' || o.kind === 'SysMemo' || o.kind === 'Barcode') {
-      text = evalText(o.text, ctx, st, o.format);
-      if (o.hideZeros && /^\s*0([.,]0+)?\s*$/.test(text)) text = '';
-    }
-    items.push({ left: ml + o.left, top: top + o.top, width: o.width, height: o.height, text, kind: o.kind, band: b.kind, obj: o });
-  });
-  const place = (b, ctx) => chain(b).forEach(x => { put(x, ctx, y); y += x.height; });
-  const closePage = () => { if (pf) put(pf, last, H - mb - fh); };
+  // eventos e conteúdo de uma banda -> { b, h, out } ou null se não imprime; texto e geometria dos objetos voltam ao original depois (como o FR)
+  const prep = (b, ctx) => {
+    const h0 = b.height;
+    if (rt) { rt.ctx = ctx; rt.fire(b, 'OnBeforePrint'); }
+    const out = [];
+    b.objects.forEach(o => {
+      const save = rt && { text: o.text, left: o.left, top: o.top, width: o.width, height: o.height };
+      if (rt) { rt.ctx = ctx; rt.fire(o, 'OnBeforePrint'); }
+      if (o.visible) {
+        let text = '';
+        if (o.kind === 'Memo' || o.kind === 'SysMemo' || o.kind === 'Barcode') {
+          text = evalText(o.text, ctx, st, o.format);
+          if (o.hideZeros && /^\s*0([.,]0+)?\s*$/.test(text)) text = '';
+          if (rt) rt.fire(o, 'OnAfterData');
+        }
+        out.push({ left: ml + o.left, top: o.top, width: o.width, height: o.height, text, kind: o.kind, band: b.kind, obj: rt ? JSON.parse(JSON.stringify(o)) : o });
+      }
+      if (rt) { rt.fire(o, 'OnAfterPrint'); Object.assign(o, save); }
+    });
+    if (rt) rt.fire(b, 'OnAfterCalcHeight');
+    const h = b.height;
+    b.height = h0;
+    return b.visible && out.length ? { b, h, out } : null;
+  };
+  const chainPrep = (b, ctx) => {
+    const out = [], first = prep(b, ctx);
+    if (!first) return out;
+    out.push(first);
+    for (let c = childOf(b); c && out.length < 10 && !out.some(x => x.b === c); c = childOf(c)) { const x = prep(c, ctx); if (x) out.push(x); }
+    return out;
+  };
+  // põe as bandas preparadas em `at` (ou em y, avançando)
+  const lay = (ps, at) => {
+    let yy = at == null ? y : at;
+    ps.forEach(p => { p.out.forEach(it => { it.top += yy; items.push(it); }); yy += p.h; });
+    if (at == null) y = yy;
+    if (rt) ps.forEach(p => rt.fire(p.b, 'OnAfterPrint'));
+  };
+  const place = (b, ctx) => lay(chainPrep(b, ctx));
+  const closePage = () => { if (pf) lay(chainPrep(pf, last), H - mb - fh); };
   const startPage = () => {
     if (pages.length >= MAX_PAGES) { st.stop = true; return; }
     items = [];
     pages.push(items);
-    st.page = pages.length;
+    st.page = base + pages.length;
     y = mt;
     const head = () => { if (ph) place(ph, last); };
     const ttl = () => { if (st.page === 1 && title) place(title, last); };
@@ -1261,16 +1434,26 @@ function runReport(report, pageIndex, opts) {
     used = false;
   };
   const emit = (b, ctx) => {
-    if (st.stop || !live(b)) return;
-    const need = chain(b).reduce((a, x) => a + x.height, 0);
-    if (used && (b.startNewPage || y + need > limit)) { closePage(); startPage(); if (st.stop) return; }
-    place(b, ctx);
+    if (halt()) return;
+    const ps = chainPrep(b, ctx);
+    if (!ps.length) return;
+    const need = ps.reduce((a, x) => a + x.h, 0);
+    if (used && (b.startNewPage || y + need > limit)) { closePage(); startPage(); if (halt()) return; }
+    lay(ps);
     used = true;
     last = ctx;
     if (b.reprintOnNewPage) reprint.push({ band: b, ctx });
   };
   const drop = b => { const i = reprint.findIndex(x => x.band === b); if (i >= 0) reprint.splice(i, 1); };
+  if (rt) rt.eng = {
+    pageH: H, pageW: pd.paperWidth * PX_PER_MM,
+    free: () => limit - y, getY: () => y - mt, setY: v => { y = mt + v; },
+    page: () => st.page, total: () => base + pages.length,
+    newPage: () => { closePage(); startPage(); },
+    showBand: b => { if (pd.bands.includes(b)) emit(b, last); },
+  };
   const gscope = {};
+  if (rt) { rt.ctx = last; rt.fire(pd, 'OnBeforePrint'); }
   startPage();
   const segment = (lead, mb0, trail) => {
     const heads = lead.filter(x => x.kind === 'Header'), gh = lead.filter(x => x.kind === 'GroupHeader');
@@ -1292,9 +1475,9 @@ function runReport(report, pageIndex, opts) {
       }
     };
     heads.forEach(x => emit(x, ctx(cur(rows[0]), seg, 0)));
-    for (let r = 0; r < rows.length && !st.stop; r++) {
+    for (let r = 0; r < rows.length && !halt(); r++) {
       const row = rows[r];
-      const vals = gh.map(g => String(evalCond(g.condition, ctx(cur(row), seg, r + 1), st) == null ? '' : evalCond(g.condition, ctx(cur(row), seg, r + 1), st)));
+      const vals = gh.map(g => { const v = evalCond(g.condition, ctx(cur(row), seg, r + 1), st); return String(v == null ? '' : v); });
       const ch = r === 0 ? 0 : vals.findIndex((v, k) => v !== prev[k]);
       if (r > 0 && ch >= 0) closeFrom(ch, rows[r - 1]);
       if (r === 0 || ch >= 0) for (let k = ch; k < gh.length; k++) { grp[k] = []; emit(gh[k], ctx(cur(row), ds ? { [ds]: [row] } : {}, r + 1)); }
@@ -1319,22 +1502,306 @@ function runReport(report, pageIndex, opts) {
     heads.forEach(drop);
     Object.keys(seg).forEach(k => { gscope[k] = (gscope[k] || []).concat(seg[k]); });
   };
-  let lead = [];
-  const flow = bands.filter(b => FLOW_KINDS.includes(b.kind));
-  for (let i = 0; i < flow.length; i++) {
-    const b = flow[i];
-    if (b.kind === 'Header' || b.kind === 'GroupHeader') lead.push(b);
-    else if (b.kind === 'MasterData') {
-      const trail = [];
-      while (i + 1 < flow.length && !['Header', 'GroupHeader', 'MasterData'].includes(flow[i + 1].kind)) trail.push(flow[++i]);
-      segment(lead, b, trail);
-      lead = [];
+  // OnManualBuild troca o fluxo automático pelo script (Engine.ShowBand)
+  if (rt && pd.events && pd.events.OnManualBuild) rt.fire(pd, 'OnManualBuild');
+  else {
+    let lead = [];
+    const flow = pd.bands.filter(b => FLOW_KINDS.includes(b.kind));
+    for (let i = 0; i < flow.length; i++) {
+      const b = flow[i];
+      if (b.kind === 'Header' || b.kind === 'GroupHeader') lead.push(b);
+      else if (b.kind === 'MasterData') {
+        const trail = [];
+        while (i + 1 < flow.length && !['Header', 'GroupHeader', 'MasterData'].includes(flow[i + 1].kind)) trail.push(flow[++i]);
+        segment(lead, b, trail);
+        lead = [];
+      }
     }
   }
   if (sum) emit(sum, Object.assign({}, last, { scope: gscope, line: null }));
   closePage();
-  pages.forEach(p => p.forEach(it => { if (it.text.includes(TOTAL_MARK)) it.text = it.text.split(TOTAL_MARK).join(String(pages.length)); }));
+  if (rt) { rt.fire(pd, 'OnAfterPrint'); rt.eng = null; }
+  if (!opts.keepTotal) pages.forEach(p => p.forEach(it => { if (it.text.includes(TOTAL_MARK)) it.text = it.text.split(TOTAL_MARK).join(String(pages.length)); }));
   return pages;
+}
+
+// ---------- script na prévia: o PascalScript roda sobre uma cópia do relatório; o export grava o Pascal intacto ----------
+const PAS = typeof Pascal !== 'undefined' ? Pascal : require('./pascal.js');
+const REPORT_EVENTS = ['OnStartReport', 'OnStopReport', 'OnBeforePrint', 'OnAfterPrint', 'OnGetValue', 'OnUserFunction', 'OnProgressStart', 'OnProgress', 'OnProgressStop', 'OnPreview', 'OnClickObject', 'OnDblClickObject', 'OnMouseOverObject', 'OnPrintPage', 'OnPrintReport', 'OnAfterPrintReport', 'OnBeginDoc', 'OnEndDoc', 'OnRunDialogs'];
+const BAND_EVENTS = ['OnBeforePrint', 'OnAfterPrint', 'OnAfterCalcHeight', 'OnMasterDetail'];
+const PAGE_EVENTS = ['OnBeforePrint', 'OnAfterPrint', 'OnManualBuild'];
+// atributo do FR guardado em extra, sem caixa no nome
+function xval(tg, k) {
+  const e = (tg.extra || []).find(x => x[0].toLowerCase() === k.toLowerCase());
+  return e ? e[1] : undefined;
+}
+function xbool(tg, k, d) {
+  const v = xval(tg, k);
+  return v === undefined ? d : v.toLowerCase() === 'true';
+}
+function xnum(tg, k, d) {
+  const v = xval(tg, k), n = v === undefined ? NaN : parseFloat(v.replace(',', '.'));
+  return isFinite(n) ? n : d;
+}
+// cor Delphi (BGR; negativa = cor do sistema) <-> #rrggbb
+const SYS_COLORS = { 5: '#ffffff', 8: '#000000', 15: '#f0f0f0', 18: '#000000' };
+function bgrHex(n) {
+  n = Math.trunc(n);
+  if (n === 0x1FFFFFFF || n === 0x20000000) return null;
+  if (n < 0) return SYS_COLORS[n & 0xFF] || '#ffffff';
+  const hx = x => (x & 0xFF).toString(16).padStart(2, '0');
+  return '#' + hx(n) + hx(n >> 8) + hx(n >> 16);
+}
+function hexBgr(s) {
+  if (!HEX_RE.test(s || '')) return 0x1FFFFFFF;
+  return parseInt(s.slice(5, 7) + s.slice(3, 5) + s.slice(1, 3), 16);
+}
+function scriptErr(x) {
+  const ln = PAS.errLine(x);
+  return (ln ? t('app.linhaDoScript', ln) + ': ' : '') + PAS.errText(x);
+}
+// cópia do relatório com o estado de execução dos controles e das páginas
+function prepRun(report) {
+  const r = JSON.parse(JSON.stringify(report));
+  r.pages.forEach(p => {
+    p.visible = xbool(p, 'Visible', true);
+    ctlAll(p.controls).forEach(c => {
+      c.enabled = xbool(c, 'Enabled', true);
+      c.visible = xbool(c, 'Visible', true);
+      if (c.kind === 'ComboBox') c.index = Math.round(xnum(c, 'ItemIndex', c.items.indexOf(c.text)));
+      if (c.kind === 'DateEdit') c.date = xnum(c, 'Date', Math.floor(PAS.fromJs(new Date())));
+      if (c.kind === 'CheckBox' && xval(c, 'State')) c.checked = xval(c, 'State') === 'cbChecked';
+    });
+  });
+  return r;
+}
+// interpretador + componentes do relatório vistos pelo script; ui = { message, confirm, prompt }
+function makeRuntime(r, ui) {
+  const rt = { report: r, notes: [], ctx: null, eng: null, vars: new Map(), refresh: null, closeDlg: null, stopped: false, ui: ui || {} };
+  const seen = new Set();
+  const note = m => { if (!seen.has(m)) { seen.add(m); rt.notes.push(m); } };
+  rt.note = note;
+  const { num, str, truthy } = PAS;
+  const pxOf = new Map(), byName = new Map(), cache = new Map();
+  const px = tg => { if (!cache.has(tg)) { const make = pxOf.get(tg); const p = make ? make() : null; if (p) p.$t = tg; cache.set(tg, p); } return cache.get(tg); };
+  const reg = (tg, make) => { pxOf.set(tg, make); if (tg.name) byName.set(tg.name.toLowerCase(), tg); };
+  // setter de controle redesenha o diálogo aberto
+  const ctlSet = (c, f) => v => { f(v); if (rt.refresh) rt.refresh(c); };
+  const geo = (tg, set) => ({
+    Left: [() => tg.left, set(v => { tg.left = num(v); })],
+    Top: [() => tg.top, set(v => { tg.top = num(v); })],
+    Width: [() => tg.width, set(v => { tg.width = num(v); })],
+    Height: [() => tg.height, set(v => { tg.height = num(v); })],
+  });
+  const same = f => f;
+  const STYLES = [['fsBold', 'bold'], ['fsItalic', 'italic'], ['fsUnderline', 'underline'], ['fsStrikeOut', 'strike']];
+  const fontPx = o => PAS.obj({ name: 'Font', cls: ['TFont'], bag: new Map(), props: {
+    Name: [() => o.font.name, v => { o.font.name = str(v); }],
+    Size: [() => o.font.size, v => { o.font.size = num(v); }],
+    Color: [() => hexBgr(o.font.color), v => { o.font.color = bgrHex(num(v)) || '#000000'; }],
+    Style: [() => STYLES.filter(x => o.font[x[1]]).map(x => x[0]), v => { const s = (Array.isArray(v) ? v : []).map(x => String(x).toLowerCase()); STYLES.forEach(x => { o.font[x[1]] = s.includes(x[0].toLowerCase()); }); }],
+  } });
+  const strs = (get, set) => new PAS.PStrings(get(), set);
+  const objPx = o => PAS.obj({ name: o.name, cls: ['Tfrx' + o.kind + 'View', 'TfrxView', 'TfrxMemoView'], bag: new Map(), props: Object.assign(geo(o, same), {
+    Text: [() => o.text, v => { o.text = str(v); }],
+    Memo: [() => strs(() => o.text === '' ? [] : o.text.split(/\r?\n/), xs => { o.text = xs.join('\n'); }), v => { o.text = v instanceof PAS.PStrings ? v.items.join('\n') : str(v); }],
+    Lines: [() => strs(() => o.text === '' ? [] : o.text.split(/\r?\n/), xs => { o.text = xs.join('\n'); })],
+    Visible: [() => o.visible, v => { o.visible = truthy(v); }],
+    Font: [() => fontPx(o)],
+    Color: [() => hexBgr(o.fill), v => { o.fill = bgrHex(num(v)); }],
+    FillColor: [() => hexBgr(o.fill), v => { o.fill = bgrHex(num(v)); }],
+    HAlign: [() => 'ha' + o.align, v => { const a = { haleft: 'Left', haright: 'Right', hacenter: 'Center', hablock: 'Justify' }[String(v).toLowerCase()]; if (a) o.align = a; }],
+    VAlign: [() => 'va' + o.valign, v => { const a = { vatop: 'Top', vabottom: 'Bottom', vacenter: 'Center' }[String(v).toLowerCase()]; if (a) o.valign = a; }],
+    DataField: [() => o.field || '', v => { o.field = str(v); }],
+    TagStr: [() => o.tagStr, v => { o.tagStr = str(v); }],
+    Checked: [() => o.checked, v => { o.checked = truthy(v); }],
+  }) });
+  const bandPx = b => PAS.obj({ name: b.name, cls: ['Tfrx' + b.kind, 'TfrxBand'], bag: new Map(), props: {
+    Height: [() => b.height, v => { b.height = num(v); }],
+    Visible: [() => b.visible, v => { b.visible = truthy(v); }],
+    Top: [() => (rt.eng ? rt.eng.getY() : 0)],
+    StartNewPage: [() => b.startNewPage, v => { b.startNewPage = truthy(v); }],
+  } });
+  const pagePx = p => PAS.obj({ name: p.name, cls: ['TfrxReportPage', 'TfrxPage'], bag: new Map(), props: {
+    Visible: [() => p.visible, v => { p.visible = truthy(v); }],
+    PaperWidth: [() => p.paperWidth], PaperHeight: [() => p.paperHeight],
+    LeftMargin: [() => p.margins.left], RightMargin: [() => p.margins.right], TopMargin: [() => p.margins.top], BottomMargin: [() => p.margins.bottom],
+  } });
+  const dlgPx = p => PAS.obj({ name: p.name, cls: ['TfrxDialogPage', 'TfrxPage'], bag: new Map(), props: {
+    Caption: [() => p.caption, v => { p.caption = str(v); if (rt.refresh) rt.refresh(p); }],
+    Visible: [() => p.visible, v => { p.visible = truthy(v); }],
+    Width: [() => p.width, v => { p.width = num(v); if (rt.refresh) rt.refresh(p); }],
+    Height: [() => p.height, v => { p.height = num(v); if (rt.refresh) rt.refresh(p); }],
+    ModalResult: [() => p.modal || 0, v => { p.modal = num(v); if (p.modal && rt.closeDlg) rt.closeDlg(p.modal); }],
+  }, methods: { Close: () => { if (rt.closeDlg) rt.closeDlg(2); }, Hide: () => { if (rt.closeDlg) rt.closeDlg(2); }, Show: () => {}, ShowModal: () => 1 } });
+  const ctlPx = c => {
+    const set = f => ctlSet(c, f);
+    const text = () => c.kind === 'ComboBox' ? (c.index >= 0 ? c.items[c.index] || '' : c.text) : c.kind === 'DateEdit' ? PAS.fmtDateTime('dd/mm/yyyy', c.date) : CAPTION_KINDS.includes(c.kind) && c.kind !== 'Edit' ? c.caption : c.text;
+    const bag = new Map();
+    if (c.kind === 'Custom') (c.extra || []).forEach(x => bag.set(x[0].toLowerCase(), x[1]));
+    return PAS.obj({ name: c.name, cls: ['Tfrx' + (c.kind === 'Custom' ? c.class || 'Custom' : c.kind + 'Control'), 'TfrxDialogControl'], bag, props: Object.assign(geo(c, set), {
+      Caption: [() => c.caption, set(v => { c.caption = str(v); })],
+      Text: [text, set(v => {
+        const s = str(v);
+        if (c.kind === 'ComboBox') { c.text = s; c.index = c.items.indexOf(s); } else if (c.kind === 'DateEdit') { const d = PAS.parseDate(s); if (d != null) c.date = d; } else if (CAPTION_KINDS.includes(c.kind)) c.caption = s; else c.text = s;
+      })],
+      Checked: [() => !!c.checked, set(v => { c.checked = truthy(v); })],
+      State: [() => (c.checked ? 'cbChecked' : 'cbUnchecked'), set(v => { c.checked = String(v).toLowerCase() === 'cbchecked'; })],
+      ItemIndex: [() => (c.index == null ? -1 : c.index), set(v => { c.index = Math.trunc(num(v)); if (c.index >= c.items.length) c.index = -1; })],
+      Items: [() => strs(() => c.items, set(() => {})), set(v => { c.items = v instanceof PAS.PStrings ? v.items.slice() : str(v).split(/\r?\n/).filter(Boolean); })],
+      Lines: [() => strs(() => c.text === '' ? [] : c.text.split(/\r?\n/), set(xs => { c.text = xs.join('\n'); }))],
+      Date: [() => c.date || 0, set(v => { c.date = Math.floor(num(v)); })],
+      Time: [() => (c.date || 0) % 1, set(v => { c.date = Math.floor(c.date || 0) + (num(v) % 1); })],
+      Enabled: [() => c.enabled, set(v => { c.enabled = truthy(v); })],
+      Visible: [() => c.visible, set(v => { c.visible = truthy(v); })],
+      ModalResult: [() => c.modalResult, set(v => { c.modalResult = Math.trunc(num(v)); })],
+    }), methods: { SetFocus: () => { if (rt.focus) rt.focus(c); }, Clear: set(() => { c.text = ''; if (c.kind === 'ComboBox') c.items = []; }) } });
+  };
+  const dsPx = d => {
+    const rows = () => sampleRows(r, d.name);
+    let rec = 0;
+    const fld = n => PAS.obj({ name: n, cls: ['TField'], props: { Value: [() => rowGet(rows()[rec] || {}, n)], AsString: [() => str(rowGet(rows()[rec] || {}, n) ?? '')], AsInteger: [() => Math.trunc(num(rowGet(rows()[rec] || {}, n) || 0))], AsFloat: [() => num(rowGet(rows()[rec] || {}, n) || 0)], IsNull: [() => rowGet(rows()[rec] || {}, n) == null] } });
+    return PAS.obj({ name: d.name, cls: ['TfrxDBDataset', 'TfrxDataSet'], bag: new Map(), props: {
+      RecordCount: [() => rows().length], RecNo: [() => rec + 1], Eof: [() => rec >= rows().length], Bof: [() => rec === 0], Active: [() => true, () => {}],
+      Value: [() => new PAS.IProp(n => rowGet(rows()[rec] || {}, str(n)))],
+    }, methods: { First: () => { rec = 0; }, Next: () => { rec++; }, Prior: () => { rec = Math.max(0, rec - 1); }, Last: () => { rec = Math.max(0, rows().length - 1); }, Open: () => {}, Close: () => {}, FieldByName: n => fld(str(n)), GetDisplayText: n => str(rowGet(rows()[rec] || {}, str(n)) ?? '') } });
+  };
+  r.datasets.forEach(d => reg(d, () => dsPx(d)));
+  r.pages.forEach(p => {
+    if (p.kind === 'Dialog') { reg(p, () => dlgPx(p)); ctlAll(p.controls).forEach(c => reg(c, () => ctlPx(c))); return; }
+    reg(p, () => pagePx(p));
+    p.bands.forEach(b => { reg(b, () => bandPx(b)); b.objects.forEach(o => reg(o, () => objPx(o))); });
+  });
+  let ip = null;
+  const getting = new Set();
+  // variável do relatório: valor posto pelo script, ou a expressão do editor avaliada
+  rt.getVar = n => {
+    const k = String(n).toLowerCase();
+    if (rt.vars.has(k)) return rt.vars.get(k);
+    const v = r.variables.find(x => x.name.toLowerCase() === k);
+    if (!v) return undefined;
+    const s = v.value.trim();
+    if (!s) return '';
+    if (!ip || getting.has(k)) return s.replace(/^'(.*)'$/, '$1');
+    getting.add(k);
+    try { return ip.evalExpr(s); } catch (x) { return s.replace(/^'(.*)'$/, '$1'); } finally { getting.delete(k); }
+  };
+  const engine = PAS.obj({ name: 'Engine', cls: ['TfrxEngine'], bag: new Map(), props: {
+    FreeSpace: [() => (rt.eng ? rt.eng.free() : 0)],
+    CurY: [() => (rt.eng ? rt.eng.getY() : 0), v => { if (rt.eng) rt.eng.setY(num(v)); }],
+    PageNo: [() => (rt.eng ? rt.eng.page() : 0)],
+    TotalPages: [() => (rt.eng ? rt.eng.total() : 0)],
+    CurLine: [() => (rt.ctx && rt.ctx.line) || 0],
+    PageHeight: [() => (rt.eng ? rt.eng.pageH : 0)],
+    PageWidth: [() => (rt.eng ? rt.eng.pageW : 0)],
+    FinalPass: [() => true], DoublePass: [() => false],
+  }, methods: {
+    NewPage: () => { if (rt.eng) rt.eng.newPage(); },
+    NewColumn: () => { if (rt.eng) rt.eng.newPage(); },
+    StopReport: () => { rt.stopped = true; },
+    ShowBand: b => { if (rt.eng && b && b.$t) rt.eng.showBand(b.$t); },
+  } });
+  const varsProp = new PAS.IProp(k => { const v = rt.getVar(str(k)); return v === undefined ? null : v; }, (k, v) => { rt.vars.set(str(k).toLowerCase(), v); });
+  const reportPx = PAS.obj({ name: r.name, cls: ['TfrxReport'], bag: new Map(), props: {
+    Variables: [() => varsProp], Engine: [() => engine],
+    Terminated: [() => rt.stopped, v => { rt.stopped = truthy(v); }],
+  }, methods: { FindObject: n => { const tg = byName.get(str(n).toLowerCase()); return tg ? px(tg) : null; }, Calc: e => rt.expr(str(e)) } });
+  pxOf.set(r, () => reportPx);
+  const angle = s => {
+    const k = s.trim(), low = k.toLowerCase();
+    if (low === 'line' || low === 'line#') return rt.ctx && rt.ctx.line != null ? rt.ctx.line : 0;
+    if (low === 'page' || low === 'page#') return rt.eng ? rt.eng.page() : 0;
+    if (low === 'totalpages' || low === 'totalpages#') return rt.eng ? rt.eng.total() : 0;
+    if (low === 'date') return Math.floor(PAS.fromJs(new Date()));
+    if (low === 'time') return PAS.fromJs(new Date()) % 1;
+    const m = FIELD_RE.exec(k);
+    if (m) {
+      const cur = rt.ctx && findKey(rt.ctx.cur, m[1]);
+      if (cur !== undefined) return rowGet(rt.ctx.cur[cur], m[2]) ?? '';
+      if (findDs(r, m[1])) { const rows = sampleRows(r, m[1]); return rows.length ? rowGet(rows[0], m[2]) ?? '' : ''; }
+    }
+    const v = rt.getVar(k);
+    if (v !== undefined) return v;
+    note(t('app.scriptSemValor', k));
+    return '';
+  };
+  const host = {
+    ident: n => (n === 'engine' ? engine : n === 'report' ? reportPx : byName.has(n) ? px(byName.get(n)) : undefined),
+    angle,
+    func: n => (n === 'get' ? (k => { const v = rt.getVar(str(k)); return v === undefined ? null : v; }) : null),
+    unknown: d => { note(t('app.scriptSemFuncao', d)); return ''; },
+    message: m => { if (rt.ui.message) rt.ui.message(m); else note(t('app.scriptMensagem', m)); },
+    confirm: m => (rt.ui.confirm ? rt.ui.confirm(m) : true),
+    prompt: (l, d) => (rt.ui.prompt ? rt.ui.prompt(l, d) : d),
+  };
+  try { if (r.script.trim()) ip = new PAS.Interp(PAS.compile(r.script), host); } catch (x) { note(t('app.erroNoScript', scriptErr(x))); }
+  rt.ok = !!ip;
+  rt.px = px;
+  // expressão de [ ] num memo; undefined = não avaliou
+  rt.expr = src => {
+    if (!ip) return undefined;
+    ip.steps = 0;
+    try { return ip.evalExpr(src); } catch (x) { note(t('app.erroNaExpressao', src, scriptErr(x))); return undefined; }
+  };
+  // dispara o evento `ev` de `tg`; erro vira aviso e a prévia segue
+  rt.fire = (tg, ev, args) => {
+    const proc = tg && tg.events && tg.events[ev];
+    if (!proc || !ip) return;
+    if (!ip.has(proc)) { note(t('app.scriptSemProc', proc)); return; }
+    try { ip.call(proc, [px(tg)].concat(args || [])); } catch (x) { note(t('app.erroNoEvento', proc, scriptErr(x))); }
+  };
+  rt.start = () => {
+    if (!ip) return;
+    try { ip.start(); } catch (x) { note(t('app.erroNoScript', scriptErr(x))); }
+    rt.fire(r, 'OnStartReport');
+  };
+  rt.click = c => {
+    rt.fire(c, 'OnClick');
+    if (c.modalResult && rt.closeDlg) rt.closeDlg(c.modalResult);
+  };
+  return rt;
+}
+// diálogo: OnShow, a janela (show) ou, sem tela, o clique no botão OK; devolve o ModalResult
+async function runDialog(rt, p, show) {
+  p.modal = 0;
+  rt.fire(p, 'OnShow');
+  if (p.modal) return p.modal;
+  let res;
+  if (show) res = await new Promise(done => show(p, rt, done));
+  else {
+    res = 0;
+    rt.closeDlg = v => { res = res || v; };
+    rt.fire(p, 'OnActivate');
+    const ok = ctlAll(p.controls).find(c => c.modalResult === 1);
+    if (!res && ok) rt.click(ok);
+    rt.closeDlg = null;
+    res = res || 1;
+  }
+  rt.fire(p, 'OnHide');
+  return res;
+}
+// relatório inteiro, na ordem do FR: script principal, OnStartReport, diálogos, páginas visíveis, OnStopReport
+// pageIndex >= 0 roda só aquela página, sem diálogos; opts = { dialog(p, rt, done), ui, now }
+async function runFull(report, pageIndex, opts) {
+  opts = opts || {};
+  const r = prepRun(report), rt = makeRuntime(r, opts.ui), out = { pages: [], notes: rt.notes, cancelled: false };
+  rt.start();
+  const one = pageIndex >= 0;
+  if (!one) {
+    for (const p of r.pages) {
+      if (p.kind !== 'Dialog' || !p.visible || rt.stopped) continue;
+      if (await runDialog(rt, p, opts.dialog) !== 1) { out.cancelled = true; break; }
+    }
+  }
+  if (!out.cancelled) {
+    r.pages.forEach((p, i) => {
+      if (p.kind === 'Dialog' || rt.stopped || (one ? i !== pageIndex : !p.visible)) return;
+      runReport(r, i, { rt, base: out.pages.length, now: opts.now, keepTotal: true }).forEach(items => out.pages.push({ items, pd: p }));
+    });
+    out.pages.forEach(p => p.items.forEach(it => { if (it.text.includes(TOTAL_MARK)) it.text = it.text.split(TOTAL_MARK).join(String(out.pages.length)); }));
+  }
+  rt.fire(r, 'OnStopReport');
+  return out;
 }
 
 // ---------- assistente de novo relatório ----------
@@ -1754,6 +2221,31 @@ const I18N = {
     'data.removerVariavel': 'Remover variável',
     'data.adicionarVariavel': 'Adicionar variável',
     'data.dadosDeExemplo': 'Dados de exemplo',
+    'data.testarNoBanco': 'Testar no banco',
+    'data.testeAjuda': 'Executa o SQL na conexão do dataset com os valores abaixo (vazio = nulo). Os valores não vão para o .fr3.',
+    'data.executar': 'Executar',
+    'data.executando': 'Executando…',
+    'data.usarComoExemplo': 'Usar como exemplo',
+    'data.0LinhasEmMs': '{0} linhas em {1} ms',
+    'data.limitadoA': '(limitado a {0})',
+    'data.exemploAtualizado': 'Exemplo atualizado: {0} linhas.',
+    'data.escolhaConexao': 'Escolha a conexão do dataset',
+    'data.semBackend': 'Consulta ao banco indisponível: abra pelo aplicativo, não pelo navegador.',
+    'data.semParams': 'Sem parâmetros.',
+    'app.dadosDoBanco': 'Dados do banco',
+    'app.recarregar': 'Recarregar',
+    'app.carregandoDados': 'Carregando dados…',
+    'app.linhaDoScript': 'linha {0}',
+    'app.relatorioInteiro': 'Relatório inteiro',
+    'app.canceladoNoDialogo': 'Cancelado no diálogo',
+    'app.erroNoScript': 'Script: {0}',
+    'app.erroNoEvento': '{0}: {1}',
+    'app.erroNaExpressao': '[{0}]: {1}',
+    'app.scriptSemProc': 'Evento ligado a {0}, que não existe no script',
+    'app.scriptSemFuncao': '{0} não existe na prévia; devolveu vazio',
+    'app.scriptSemValor': '<{0}> sem valor na prévia',
+    'app.scriptMensagem': 'Mensagem: {0}',
+    'app.erroDoDataset': '{0}: {1}',
     'data.soParaA': 'Só para a prévia: JSON (lista de objetos) ou CSV com cabeçalho. Não vai para o .fr3.',
     'data.0Linhas': '{0} linhas',
     'data.informeOsCampos': 'Informe os campos do dataset antes de gerar o exemplo.',
@@ -2142,6 +2634,31 @@ const I18N = {
     'data.removerVariavel': 'Remove variable',
     'data.adicionarVariavel': 'Add variable',
     'data.dadosDeExemplo': 'Sample data',
+    'data.testarNoBanco': 'Test on the database',
+    'data.testeAjuda': 'Runs the SQL on the dataset connection with the values below (empty = null). Values are not saved to the .fr3.',
+    'data.executar': 'Run',
+    'data.executando': 'Running…',
+    'data.usarComoExemplo': 'Use as sample',
+    'data.0LinhasEmMs': '{0} rows in {1} ms',
+    'data.limitadoA': '(limited to {0})',
+    'data.exemploAtualizado': 'Sample updated: {0} rows.',
+    'data.escolhaConexao': 'Choose the dataset connection',
+    'data.semBackend': 'Database query unavailable: open it from the application, not the browser.',
+    'data.semParams': 'No parameters.',
+    'app.dadosDoBanco': 'Database data',
+    'app.recarregar': 'Reload',
+    'app.carregandoDados': 'Loading data…',
+    'app.linhaDoScript': 'line {0}',
+    'app.relatorioInteiro': 'Whole report',
+    'app.canceladoNoDialogo': 'Cancelled in the dialog',
+    'app.erroNoScript': 'Script: {0}',
+    'app.erroNoEvento': '{0}: {1}',
+    'app.erroNaExpressao': '[{0}]: {1}',
+    'app.scriptSemProc': 'Event bound to {0}, which is not in the script',
+    'app.scriptSemFuncao': '{0} does not exist in the preview; returned empty',
+    'app.scriptSemValor': '<{0}> has no value in the preview',
+    'app.scriptMensagem': 'Message: {0}',
+    'app.erroDoDataset': '{0}: {1}',
     'data.soParaA': 'Preview only: JSON (list of objects) or CSV with a header. Not saved to the .fr3.',
     'data.0Linhas': '{0} rows',
     'data.informeOsCampos': 'Enter the dataset fields before generating the sample.',
@@ -2228,7 +2745,7 @@ function setLang(l) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { I18N, t, setLang, OBJ_KINDS_ALL, CONTROL_KINDS_ALL, RAW_BAND, ctlAll, ctlFind, rawClass, EXTRA_KEYS, dropExtra, propSnap, dropChanged, gradientCss, rtfText, paperPreset, setOrientation, setPaper, PAPERS, GRADIENTS, OBJ_KINDS, newPage, alignObjs, distributeObjs, sameSize, zOrder, pasteObjs, allNames, sqlParams, buildSql, masterCandidates, ZOOMS, newDefaultReport, newBlankReport, normalizeReport, serialize, makeObject, makeBand, insertBand, uniqueName, snap, contentWidth, exprField, exprVar, exprFunc, exprCaret, FR3_FUNCS, FORMAT_PRESETS, BAND_ORDER, SINGLE_BANDS, CONTROL_KINDS, CONTROL_EVENTS, DIALOG_EVENTS, DEFAULT_SCRIPT, newDialogPage, procIndex, makeControl, placeControl, resizeControl, insertProcedure, highlightPas, parseSample, sampleText, genSample, fieldKind, formatValue, detailRows, runReport, wizardPage, memo };
+  module.exports = { I18N, t, setLang, OBJ_KINDS_ALL, CONTROL_KINDS_ALL, RAW_BAND, ctlAll, ctlFind, rawClass, EXTRA_KEYS, dropExtra, propSnap, dropChanged, gradientCss, rtfText, paperPreset, setOrientation, setPaper, PAPERS, GRADIENTS, OBJ_KINDS, newPage, alignObjs, distributeObjs, sameSize, zOrder, pasteObjs, allNames, sqlParams, buildSql, masterCandidates, ZOOMS, newDefaultReport, newBlankReport, normalizeReport, serialize, makeObject, makeBand, insertBand, uniqueName, snap, contentWidth, exprField, exprVar, exprFunc, exprCaret, FR3_FUNCS, FORMAT_PRESETS, BAND_ORDER, SINGLE_BANDS, CONTROL_KINDS, CONTROL_EVENTS, DIALOG_EVENTS, DEFAULT_SCRIPT, newDialogPage, procIndex, makeControl, placeControl, resizeControl, insertProcedure, highlightPas, parseSample, sampleText, genSample, fieldKind, formatValue, detailRows, runReport, wizardPage, memo, runFull, makeRuntime, prepRun, runDialog, bgrHex, hexBgr, xval, REPORT_EVENTS, BAND_EVENTS, PAGE_EVENTS, EVENT_NAMES };
 }
 
 // ---------- interface ----------
@@ -3339,7 +3856,7 @@ if (typeof document !== 'undefined') {
     const fill = () => {
       box.textContent = '';
       rows.forEach((r, i) => box.append(h('div', { class: 'ev-row' },
-        h('input', { type: 'text', list: 'events', value: r[0], placeholder: t('props.evento'), spellcheck: false, oninput: e => { r[0] = e.target.value; commit(); } }),
+        h('input', { type: 'text', list: 'events-' + names.length, value: r[0], placeholder: t('props.evento'), spellcheck: false, oninput: e => { r[0] = e.target.value; commit(); } }),
         h('input', { type: 'text', class: 'mono', value: r[1], placeholder: 'Procedure', spellcheck: false, oninput: e => { r[1] = e.target.value; commit(); } }),
         h('button', { type: 'button', title: t('props.abreAAba'), onclick: () => openProcedure(r[1].trim()) }, procIndex(report.script, r[1].trim()) >= 0 ? t('props.ir') : t('props.criar')),
         h('button', { type: 'button', class: 'danger', title: t('props.removerEvento'), onclick: () => { rows.splice(i, 1); fill(); commit(); } }, '\u00d7'))));
@@ -3348,11 +3865,11 @@ if (typeof document !== 'undefined') {
     const add = () => {
       const n = names.find(x => !rows.some(r => r[0] === x));
       if (!n) return;
-      rows.push([n, target.name + n]);
+      rows.push([n, (target.name || 'frxReport1') + n]);
       fill();
       commit();
     };
-    return [grp(t('props.eventos')), box, h('datalist', { id: 'events' }, names.map(n => h('option', { value: n }))),
+    return [grp(t('props.eventos')), box, h('datalist', { id: 'events-' + names.length }, names.map(n => h('option', { value: n }))),
       h('div', { class: 'actions' }, h('button', { type: 'button', onclick: add }, t('props.adicionarEvento')))];
   }
 
@@ -3501,7 +4018,7 @@ if (typeof document !== 'undefined') {
       grp(t('props.impressao')),
       h('div', { class: 'checks' }, chk(t('props.sobreAPagina'), p, 'printOnPreviousPage'), chk(t('props.tituloAntesDo'), p, 'titleBeforeHeader'), chk(t('props.espelharMargens'), p, 'mirrorMargins')),
       grp(t('props.fundo')), ...pngPicker(t('tbl.imagem'), p, 'background'),
-      ...eventsEditor(p), ...extraEditor(p),
+      ...eventsEditor(p, PAGE_EVENTS), ...extraEditor(p),
       report.pages.length > 1 ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removePage(pg) }, t('ui.removerPagina'))) : null,
     ];
   }
@@ -3510,7 +4027,7 @@ if (typeof document !== 'undefined') {
     return h('div', { class: 'report-opts' }, h('h2', null, t('err.relatorio')),
       rowd(t('props.descricao'), h('textarea', { rows: 3, value: report.description, oninput: e => { report.description = e.target.value; changed(); } })),
       row(t('props.autor'), h('input', { type: 'text', value: report.author, spellcheck: false, oninput: e => { report.author = e.target.value; changed(); } })),
-      ...styleEditor(), ...extraEditor(report));
+      ...styleEditor(), ...eventsEditor(report, REPORT_EVENTS), ...extraEditor(report));
   }
 
   function dialogProps() {
@@ -3628,7 +4145,7 @@ if (typeof document !== 'undefined') {
       box.append(grp(t('props.impressao')),
         h('div', { class: 'checks' }, chk(t('props.visivel'), b, 'visible'), chk(t('props.permitirQuebra'), b, 'allowSplit'), chk(t('props.manterJunto'), b, 'keepTogether'), chk(t('props.manterCabecalho'), b, 'keepHeader'),
           chk(t('props.repetirEmNova'), b, 'reprintOnNewPage'), chk(t('props.naPrimeiraPagina'), b, 'printOnFirstPage'), chk(t('props.naUltimaPagina'), b, 'printOnLastPage')),
-        ...eventsEditor(b), ...extraEditor(b),
+        ...eventsEditor(b, BAND_EVENTS), ...extraEditor(b),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeBand(b) }, t('props.removerBanda'))));
     } else {
       box.append(...pageGroups(curPage()),
@@ -3747,6 +4264,7 @@ if (typeof document !== 'undefined') {
         spellcheck: false,
         oninput: e => { d.fields = e.target.value.split(',').map(s => s.trim()).filter(Boolean); changed(); renderLeft(); },
       })),
+      dbTestSection(d),
       sampleSection(d),
       ...extraEditor(d),
       connectionsSection(),
@@ -3919,6 +4437,66 @@ if (typeof document !== 'undefined') {
   }
 
   // ----- geral -----
+  // ----- testar a query no banco -----
+  const dbTest = new Map();
+  function dbTestSection(d) {
+    let s = dbTest.get(d.name);
+    if (!s) { s = { vals: new Map(), res: null, err: '' }; dbTest.set(d.name, s); }
+    const sec = h('section', { class: 'dbtest' }, h('h2', null, t('data.testarNoBanco')), h('p', { class: 'muted' }, t('data.testeAjuda')));
+    const inputs = d.params.map(p => {
+      const v = s.vals.has(p.name) ? s.vals.get(p.name) : paramValue(report, p);
+      const inp = h('input', { type: 'text', class: 'mono', value: v == null ? '' : String(v), placeholder: 'NULL', spellcheck: false, oninput: e => { s.vals.set(p.name, e.target.value); } });
+      sec.append(row(p.name, inp));
+      return inp;
+    });
+    if (!inputs.length) sec.append(h('p', { class: 'muted' }, t('data.semParams')));
+    const status = h('span', { class: 'status' });
+    const grid = h('div', { class: 'dbtest-grid' });
+    const run = h('button', { type: 'button' }, t('data.executar'));
+    const use = h('button', { type: 'button', disabled: !s.res }, t('data.usarComoExemplo'));
+    const cell = v => (v == null ? h('td', { class: 'null' }, 'NULL') : h('td', null, typeof v === 'object' ? JSON.stringify(v) : String(v)));
+    const show = () => {
+      status.className = 'status' + (s.err ? ' err' : '');
+      status.textContent = s.err || (s.res ? t('data.0LinhasEmMs', s.res.rows.length, Math.round(s.res.ms || 0)) + (s.res.truncated ? ' ' + t('data.limitadoA', DB_TEST_LIMIT) : '') : '');
+      use.disabled = !s.res;
+      grid.textContent = '';
+      grid.hidden = !s.res;
+      if (s.res) grid.append(h('table', { class: 'dbtest-table mono' },
+        h('thead', null, h('tr', null, s.res.fields.map(f => h('th', null, f)))),
+        h('tbody', null, s.res.rows.slice(0, DB_TEST_LIMIT).map(rw => h('tr', null, s.res.fields.map(f => cell(rw[f])))))));
+    };
+    run.onclick = async () => {
+      run.disabled = true;
+      use.disabled = true;
+      status.className = 'status';
+      status.textContent = t('data.executando');
+      try {
+        const vals = {};
+        d.params.forEach((p, i) => { vals[p.name] = inputs[i].value; });
+        s.res = await queryDb(report, d, dbParams(report, d, vals), DB_TEST_LIMIT);
+        s.err = '';
+      } catch (err) {
+        s.res = null;
+        s.err = err.message;
+      }
+      run.disabled = false;
+      show();
+    };
+    use.onclick = () => {
+      if (!s.res) return;
+      d.fields = s.res.fields.slice();
+      d.sample = s.res.rows;
+      changed();
+      renderLeft();
+      renderDataDetail();
+      const st = $('data-detail').querySelector('.dbtest .status');
+      if (st) st.textContent = t('data.exemploAtualizado', d.sample.length);
+    };
+    show();
+    sec.append(h('div', { class: 'actions' }, run, use, status), grid);
+    return sec;
+  }
+
   // ----- dados de exemplo -----
   function sampleSection(d) {
     const sec = h('section', { class: 'sample' }, h('h2', null, t('data.dadosDeExemplo')),
@@ -3953,7 +4531,7 @@ if (typeof document !== 'undefined') {
   }
 
   // ----- aba Prévia -----
-  let pvPage = 0;
+  let pvPage = -1;
   let pvN = 0;
   let pvZoom = 1;
   function previewEl(it) {
@@ -3984,32 +4562,129 @@ if (typeof document !== 'undefined') {
     }
     return e;
   }
+  // páginas de relatório que a prévia roda: todas (-1) ou a escolhida
+  const pvIdxs = () => (pvPage < 0 ? report.pages.map((p, i) => i).filter(i => report.pages[i].kind !== 'Dialog') : [pvPage]);
+  let pvRun = null, pvToken = 0, pvLoading = false;
+  // executa o relatório (script, diálogos, páginas) e desenha; o diálogo do FR abre por cima da prévia
   function renderPreview() {
     const reports = report.pages.map((p, i) => [i, p]).filter(x => x[1].kind !== 'Dialog');
-    if (!reports.some(x => x[0] === pvPage)) pvPage = reports.length ? reports[0][0] : 0;
-    const pages = runReport(report, pvPage);
-    pvN = Math.max(0, Math.min(pvN, pages.length - 1));
+    if (pvPage >= 0 && !reports.some(x => x[0] === pvPage)) pvPage = -1;
     const sel = $('prev-page');
     sel.textContent = '';
-    reports.forEach(x => sel.append(h('option', { value: String(x[0]), selected: x[0] === pvPage }, x[1].name)));
+    sel.append(h('option', { value: '-1' }, t('app.relatorioInteiro')));
+    reports.forEach(x => sel.append(h('option', { value: String(x[0]) }, x[1].name)));
     sel.value = String(pvPage);
-    $('prev-info').textContent = pages.length ? t(t('app.pagina0De'), pvN + 1, pages.length) : t(t('app.semPaginas'));
+    const idxs = pvIdxs();
+    pvLoading = liveOn && idxs.some(i => liveNeeds(report, i).length > 0);
+    if (pvLoading && !liveBusy) liveBusy = idxs.reduce((a, i) => a.then(() => liveLoad(report, i)), Promise.resolve()).catch(() => {}).then(() => { liveBusy = null; if (tab === 'preview') renderPreview(); });
+    $('prev-reload').disabled = !!liveBusy;
+    const tok = ++pvToken;
+    pvRun = null;
+    closePvDialog();
+    drawPreview();
+    if (pvLoading) return;
+    runFull(report, pvPage, { dialog: showPvDialog }).catch(x => ({ pages: [], notes: [String(x && x.message || x)], cancelled: false })).then(o => {
+      if (tok !== pvToken) return;
+      pvRun = o;
+      drawPreview();
+    });
+  }
+  // só desenha o último resultado (troca de página, zoom)
+  function drawPreview() {
+    const pages = pvRun ? pvRun.pages : [];
+    pvN = Math.max(0, Math.min(pvN, pages.length - 1));
+    $('prev-info').textContent = !pvRun ? '' : pvRun.cancelled ? t('app.canceladoNoDialogo') : pages.length ? t(t('app.pagina0De'), pvN + 1, pages.length) : t(t('app.semPaginas'));
     $('prev-prev').disabled = pvN <= 0;
     $('prev-next').disabled = pvN >= pages.length - 1;
-    const pd = report.pages[pvPage];
-    const empty = pd ? report.datasets.filter(d => pd.bands.some(b => b.dataset === d.name) && !(d.sample || []).length).map(d => d.name) : [];
-    $('prev-note').textContent = empty.length ? t(t('app.semDadosDe'), empty.join(', ')) : '';
+    const idxs = pvIdxs(), pds = idxs.map(i => report.pages[i]);
+    const empty = report.datasets.filter(d => pds.some(pd => pd.bands.some(b => b.dataset === d.name)) && !(d.sample || []).length && !liveHas(d.name)).map(d => d.name);
+    const seen = new Set(), names = [];
+    if (liveOn && !pvLoading) idxs.forEach(i => liveNames(report, i).forEach(d => { if (!seen.has(d)) { seen.add(d); names.push(d); } }));
+    const errs = names.filter(d => liveRows.has(d.name) && liveRows.get(d.name).error).map(d => t('app.erroDoDataset', d.name, liveRows.get(d.name).error));
+    const note = pvLoading ? t('app.carregandoDados') : errs.concat(empty.length ? [t('app.semDadosDe', empty.join(', '))] : [], pvRun ? pvRun.notes : []).join(' · ');
+    $('prev-note').textContent = note;
+    $('prev-note').title = note.split(' · ').join('\n');
+    $('prev-note').classList.toggle('err', errs.length > 0 || !!(pvRun && pvRun.notes.length));
     const paper = $('prev-paper');
     paper.textContent = '';
-    if (!pd || !pages.length) return;
-    const w = pd.paperWidth * PX_PER_MM, hh = pd.paperHeight * PX_PER_MM;
+    paper.hidden = !pages.length;
+    if (!pages.length) return;
+    const pd = pages[pvN].pd, w = pd.paperWidth * PX_PER_MM, hh = pd.paperHeight * PX_PER_MM;
     Object.assign(paper.style, { width: w * pvZoom + 'px', height: hh * pvZoom + 'px' });
     const inner = h('div', { class: 'pv-inner' });
     Object.assign(inner.style, { width: w + 'px', height: hh + 'px', transform: 'scale(' + pvZoom + ')' });
-    pages[pvN].forEach(it => inner.append(previewEl(it)));
+    pages[pvN].items.forEach(it => inner.append(previewEl(it)));
     paper.append(inner);
   }
-  function prevGo(n) { pvN = Math.max(0, n); renderPreview(); }
+  function prevGo(n) { pvN = Math.max(0, n); drawPreview(); }
+  function closePvDialog() { const d = document.querySelector('.pv-dlg-wrap'); if (d) d.remove(); }
+  // página de diálogo viva: controles reais ligados ao estado que o script lê e escreve
+  function showPvDialog(p, rt, done) {
+    closePvDialog();
+    let fin = false, queued = false;
+    const body = h('div', { class: 'dlg-body' }), ttl = h('span');
+    const box = h('div', { class: 'pv-dlg' }, h('div', { class: 'dlg-title' }, ttl, h('button', { type: 'button', class: 'dlg-x', onclick: () => close(2) }, '×')), body);
+    const wrap = h('div', { class: 'pv-dlg-wrap' }, box);
+    const close = v => {
+      if (fin) return;
+      fin = true;
+      rt.refresh = rt.closeDlg = rt.focus = null;
+      wrap.remove();
+      done(v);
+    };
+    const keys = (el, tg) => {
+      el.addEventListener('keydown', e => rt.fire(tg, 'OnKeyDown', [e.keyCode, []]));
+      el.addEventListener('keypress', e => rt.fire(tg, 'OnKeyPress', [e.key]));
+      el.addEventListener('keyup', e => rt.fire(tg, 'OnKeyUp', [e.keyCode, []]));
+      el.addEventListener('mousedown', e => rt.fire(tg, 'OnMouseDown', [e.button, [], e.offsetX, e.offsetY]));
+      el.addEventListener('mouseup', e => rt.fire(tg, 'OnMouseUp', [e.button, [], e.offsetX, e.offsetY]));
+      el.addEventListener('mousemove', e => rt.fire(tg, 'OnMouseMove', [[], e.offsetX, e.offsetY]));
+      el.addEventListener('dblclick', e => { e.stopPropagation(); rt.fire(tg, 'OnDblClick'); });
+    };
+    const isoOf = d => { const x = PAS.toJs(d || 0); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    const ctl = (c, off) => {
+      const e = h('div', { class: 'ctl pv-ctl ' + c.kind.toLowerCase(), 'data-name': c.name });
+      Object.assign(e.style, { left: c.left + 'px', top: c.top + 'px', width: c.width + 'px', height: c.height + 'px' });
+      const dis = off || !c.enabled;
+      const input = (el, ev) => { el.disabled = dis; el.dataset.name = c.name; el.addEventListener('focus', () => rt.fire(c, 'OnEnter')); el.addEventListener('blur', () => rt.fire(c, 'OnExit')); if (ev) el.addEventListener(ev[0], ev[1]); keys(el, c); return el; };
+      if (c.kind === 'Label') e.append(h('span', { class: 'ctl-text' }, c.caption));
+      else if (c.kind === 'Button' || c.kind === 'BitBtn') e.append(input(h('button', { type: 'button' }, c.caption), ['click', () => rt.click(c)]));
+      else if (c.kind === 'Edit') e.append(input(h('input', { type: 'text', value: c.text }), ['input', ev => { c.text = ev.target.value; rt.fire(c, 'OnChange'); }]));
+      else if (c.kind === 'CheckBox') e.append(h('label', null, input(h('input', { type: 'checkbox', checked: !!c.checked }), ['change', ev => { c.checked = ev.target.checked; rt.fire(c, 'OnClick'); }]), h('span', null, c.caption)));
+      else if (c.kind === 'ComboBox') {
+        const s = input(h('select', null, c.index < 0 ? h('option', { value: '-1' }, c.text) : null, c.items.map((x, i) => h('option', { value: String(i) }, x))), ['change', ev => { c.index = +ev.target.value; c.text = c.items[c.index] || ''; rt.fire(c, 'OnChange'); }]);
+        s.value = String(c.index < 0 ? -1 : c.index);
+        e.append(s);
+      } else if (c.kind === 'DateEdit') e.append(input(h('input', { type: 'date', value: isoOf(c.date) }), ['change', ev => { if (!ev.target.value) return; c.date = Math.floor(PAS.fromJs(new Date(ev.target.value + 'T00:00'))); rt.fire(c, 'OnChange'); }]));
+      else if (c.kind === 'GroupBox') e.append(h('span', { class: 'ctl-legend' }, c.caption));
+      else if (c.kind === 'Custom') e.append(h('span', { class: 'ctl-cls' }, c.class || 'Custom'), h('span', { class: 'ctl-text' }, c.caption));
+      if (c.kind === 'Label' || c.kind === 'GroupBox' || c.kind === 'Custom') { e.addEventListener('click', ev => { ev.stopPropagation(); if (!dis) rt.click(c); }); keys(e, c); }
+      if (dis) e.classList.add('off');
+      (c.children || []).forEach(k => { if (k.visible) e.append(ctl(k, dis)); });
+      return e;
+    };
+    const draw = () => {
+      queued = false;
+      if (fin) return;
+      const act = document.activeElement, focus = act && box.contains(act) ? act.dataset.name : null;
+      ttl.textContent = p.caption || p.name;
+      box.style.width = p.width + 'px';
+      body.style.height = p.height + 'px';
+      body.textContent = '';
+      p.controls.forEach(c => { if (c.visible) body.append(ctl(c, false)); });
+      const f = focus && body.querySelector('[data-name="' + focus + '"]:not(div)');
+      if (f) f.focus();
+    };
+    rt.refresh = () => { if (!queued) { queued = true; queueMicrotask(draw); } };
+    rt.closeDlg = v => close(v);
+    rt.focus = c => { const f = body.querySelector('[data-name="' + c.name + '"]:not(div)'); if (f) f.focus(); };
+    body.addEventListener('click', e => { if (e.target === body) rt.fire(p, 'OnClick'); });
+    keys(body, p);
+    wrap.addEventListener('keydown', e => { if (e.key === 'Escape') close(2); });
+    draw();
+    $('prev-area').append(wrap);
+    rt.fire(p, 'OnActivate');
+  }
 
   // ----- assistente de novo relatório -----
   const WIZ_STEPS = ['Dataset', t('ui.campos'), t('app.agruparPor'), 'Layout', t('props.papel'), t('tbl.titulo')];
@@ -4202,6 +4877,16 @@ if (typeof document !== 'undefined') {
 
   function init() {
     try { setLang(localStorage.getItem('ofr.lang') || 'pt'); } catch (e) { /* sem armazenamento */ }
+    try { liveOn = localStorage.getItem('ofr.live') === '1'; } catch (e) { /* sem armazenamento */ }
+    $('prev-note').before(
+      h('label', { class: 'check', title: t('app.dadosDoBanco') },
+        h('input', { type: 'checkbox', id: 'prev-live', checked: liveOn, onchange: e => {
+          liveOn = e.target.checked;
+          try { localStorage.setItem('ofr.live', liveOn ? '1' : '0'); } catch (err) { /* sem armazenamento */ }
+          renderPreview();
+        } }),
+        h('span', { 'data-i18n': 'app.dadosDoBanco' }, t('app.dadosDoBanco'))),
+      h('button', { id: 'prev-reload', type: 'button', 'data-i18n': 'app.recarregar', onclick: () => { if (liveOn) liveRows.clear(); renderPreview(); } }, t('app.recarregar')));
     applyStatic();
     $('lang').value = LANG;
     $('lang').addEventListener('change', e => {
@@ -4257,7 +4942,7 @@ if (typeof document !== 'undefined') {
     $('prev-page').addEventListener('change', e => { pvPage = +e.target.value; pvN = 0; renderPreview(); });
     $('prev-prev').addEventListener('click', () => prevGo(pvN - 1));
     $('prev-next').addEventListener('click', () => prevGo(pvN + 1));
-    $('prev-zoom').addEventListener('change', e => { pvZoom = +e.target.value; renderPreview(); });
+    $('prev-zoom').addEventListener('change', e => { pvZoom = +e.target.value; drawPreview(); });
     $('code-text').addEventListener('input', onCodeInput);
     $('code-text').addEventListener('scroll', codeScroll);
     $('code-text').addEventListener('keydown', e => {

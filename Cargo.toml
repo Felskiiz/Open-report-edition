@@ -4,7 +4,20 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+base64 = "0.22"
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+euclid = "0.22"
+futures-util = "0.3.34"
+http = "1"
+rfd = "0.17.2"
 roxmltree = "0.21.1"
+rustls = "0.23"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-tiny_http = "0.12.0"
+servo = "0.7"
+tiberius = { version = "0.13.0", default-features = false, features = ["tds73", "rustls", "sql-browser-tokio", "chrono"] }
+tokio = { version = "1.54.1", features = ["rt", "net", "time"] }
+tokio-postgres = "0.7.18"
+tokio-util = { version = "0.7.20", features = ["compat"] }
+url = "2.5.8"
+winit = "0.30"

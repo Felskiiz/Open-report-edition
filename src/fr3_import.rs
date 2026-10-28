@@ -1197,6 +1197,7 @@ pub fn from_fr3_avisos(xml: &str) -> Result<(Report, Vec<String>), String> {
         styles: vec![],
         description: nl(&s(root, "ReportOptions.Description.Text")),
         author: s(root, "ReportOptions.Author"),
+        events: events(root),
         extra: extra(
             root,
             &[
@@ -1208,7 +1209,7 @@ pub fn from_fr3_avisos(xml: &str) -> Result<(Report, Vec<String>), String> {
                 "ScriptText.Text",
                 "PropData",
             ],
-            false,
+            true,
         ),
     };
     let script = nl(&s(root, "ScriptText.Text"));

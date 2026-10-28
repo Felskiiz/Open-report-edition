@@ -326,7 +326,9 @@ button.fx { padding: 3px 6px; font-family: ui-serif, Georgia, serif; font-style:
 #view-preview[hidden] { display: none; }
 #prevbar { display: flex; align-items: center; gap: 8px; padding: 4px 12px; background: var(--bg); border-bottom: 1px solid var(--border); }
 #prevbar .spacer { flex: 1; }
-#prev-area { flex: 1; min-height: 0; overflow: auto; padding: 24px; }
+#prevbar .check { margin: 0; white-space: nowrap; }
+#prev-note.err { color: var(--danger); }
+#prev-area { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 24px; }
 #prev-paper { position: relative; margin: 0 auto; background: #fff; outline: 1px solid var(--border); overflow: hidden; }
 .pv-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .pv-obj { position: absolute; box-sizing: border-box; overflow: hidden; }
@@ -351,3 +353,19 @@ button.fx { padding: 3px 6px; font-family: ui-serif, Georgia, serif; font-style:
 .ex-row { grid-template-columns: 1fr 1fr auto; }
 details.extra { border-top: 1px solid var(--border); margin-top: 10px; }
 details.extra > summary { cursor: pointer; padding: 8px 0 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.dbtest .muted { margin: 0 0 6px; }
+.dbtest .actions { margin: 8px 0; }
+.dbtest-grid { max-height: 280px; overflow: auto; border: 1px solid var(--border); background: var(--input); }
+.dbtest-table { border-collapse: collapse; font-size: 11px; width: max-content; min-width: 100%; }
+.dbtest-table th, .dbtest-table td { padding: 2px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.dbtest-table th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
+.dbtest-table td.null { color: var(--muted); font-style: italic; }
+.pv-dlg-wrap { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; background: rgba(0, 0, 0, .25); overflow: auto; z-index: 10; }
+.pv-dlg { flex: none; border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); }
+.pv-dlg .dlg-x { border: 0; background: none; color: inherit; font: inherit; font-size: 16px; padding: 0 4px; cursor: pointer; }
+.pv-ctl { cursor: default; }
+.pv-ctl:hover { outline: none; }
+.pv-ctl.edit, .pv-ctl.combobox, .pv-ctl.dateedit, .pv-ctl.button, .pv-ctl.bitbtn { padding: 0; border: 0; background: none; }
+.pv-ctl > input:not([type=checkbox]), .pv-ctl > select, .pv-ctl > button { width: 100%; height: 100%; min-width: 0; margin: 0; font: inherit; }
+.pv-ctl.checkbox label { display: flex; align-items: center; gap: 4px; }
+.pv-ctl.off { opacity: .55; }

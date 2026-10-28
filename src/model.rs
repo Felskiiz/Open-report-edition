@@ -32,6 +32,9 @@ pub struct Report {
     pub description: String,
     #[serde(default)]
     pub author: String,
+    /// Eventos do `TfrxReport` (`OnStartReport`, `OnStopReport`…).
+    #[serde(default)]
+    pub events: Events,
     /// Atributos do fr3 sem campo próprio, na ordem original: pares [nome, valor].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra: Vec<(String, String)>,
