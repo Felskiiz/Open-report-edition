@@ -2297,6 +2297,12 @@ const I18N = {
     'app.salvarComoFr3': 'Salvar como .fr3',
     'app.salvarFr3': 'Salvar .fr3',
     'app.fechar': 'Fechar',
+    'app.arquivo': 'Arquivo',
+    'app.idioma': 'Idioma',
+    'app.ferramentas': 'Ferramentas',
+    'app.propriedades': 'Propriedades',
+    'app.reguas': 'Réguas',
+    'app.paineisDica': 'Mostrar ou ocultar (Ctrl+\\ alterna os dois painéis)',
     'app.design': 'Design',
     'tbl.dados': 'Dados',
     'data.previa': 'Prévia',
@@ -2710,6 +2716,12 @@ const I18N = {
     'app.salvarComoFr3': 'Save as .fr3',
     'app.salvarFr3': 'Save .fr3',
     'app.fechar': 'Close',
+    'app.arquivo': 'File',
+    'app.idioma': 'Language',
+    'app.ferramentas': 'Tools',
+    'app.propriedades': 'Properties',
+    'app.reguas': 'Rulers',
+    'app.paineisDica': 'Show or hide (Ctrl+\\ toggles both panels)',
     'app.design': 'Design',
     'tbl.dados': 'Data',
     'data.previa': 'Preview',
@@ -3201,7 +3213,6 @@ if (typeof document !== 'undefined') {
     const box = $('tree');
     if (!box) return;
     box.textContent = '';
-    box.append(h('h2', null, t('err.relatorio')));
     report.pages.forEach((p, i) => {
       box.append(h('div', { class: 'tree-item lvl0' + (i === pg && !sel.band && !sel.ctl ? ' selected' : ''), onclick: () => switchPage(i) }, p.name));
       const ctlRows = (list, depth) => list.forEach(c => {
@@ -3595,7 +3606,7 @@ if (typeof document !== 'undefined') {
     box.textContent = '';
     if (curPage().kind === 'Dialog') {
       box.append(
-        h('section', null, h('h2', null, t('ui.controles')), h('div', { class: 'btn-col' }, CONTROL_KINDS.map(k => h('button', {
+        fold('l:controles', t('ui.controles'), true, h('div', { class: 'btn-col' }, CONTROL_KINDS.map(k => h('button', {
           type: 'button',
           class: 'tool',
           draggable: true,
@@ -3603,7 +3614,7 @@ if (typeof document !== 'undefined') {
           ondragstart: e => { dragData = { t: 'ctl', kind: k }; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'copy'; },
           onclick: () => addControl(k),
         }, CONTROL_LABEL[k])))),
-        h('section', { id: 'tree' }));
+        fold('l:arvore', t('err.relatorio'), true, h('section', { id: 'tree' })));
       renderTree();
       return;
     }
@@ -3631,10 +3642,10 @@ if (typeof document !== 'undefined') {
         onclick: () => addObjectToSelected('Memo', '[' + d.name + '."' + f + '"]'),
       }, f)) : h('div', { class: 'muted' }, t('ui.semCampos')))) : h('div', { class: 'muted' }, t('ui.nenhumDataset'));
     box.append(
-      h('section', null, h('h2', null, t('ui.objetos')), h('div', { class: 'btn-col' }, tools)),
-      h('section', null, h('h2', null, t('ui.adicionarBanda')), h('div', { class: 'btn-col' }, bands)),
-      h('section', null, h('h2', null, t('ui.campos')), tree),
-      h('section', { id: 'tree' }),
+      fold('l:objetos', t('ui.objetos'), true, h('div', { class: 'btn-col' }, tools)),
+      fold('l:bandas', t('ui.adicionarBanda'), false, h('div', { class: 'btn-col' }, bands)),
+      fold('l:campos', t('ui.campos'), true, tree),
+      fold('l:arvore', t('err.relatorio'), true, h('section', { id: 'tree' })),
     );
     renderTree();
   }
@@ -3682,6 +3693,44 @@ if (typeof document !== 'undefined') {
   const row = (label, ctl) => h('label', { class: 'row' }, h('span', null, label), ctl);
   const rowd = (label, ctl) => h('div', { class: 'row' }, h('span', null, label), ctl);
   const grp = t => h('h3', null, t);
+
+  // ----- retráteis: o que não é essencial fica fechado até ser aberto, e o estado fica lembrado -----
+  let folds = {};
+  try { folds = JSON.parse(localStorage.getItem('ofr.folds')) || {}; } catch (e) { /* sem armazenamento */ }
+  function keepFold(d, key, def) {
+    d.open = key in folds ? folds[key] : def;
+    d.addEventListener('toggle', () => {
+      folds[key] = d.open;
+      try { localStorage.setItem('ofr.folds', JSON.stringify(folds)); } catch (e) { /* sem armazenamento */ }
+    });
+    return d;
+  }
+  function fold(key, title, def, ...kids) {
+    return keepFold(h('details', { class: 'fold' }, h('summary', null, h('h2', null, title)), ...kids), key, def);
+  }
+  // seção com h2 e grupo com h3 (e o que vem depois dele) viram <details>
+  function foldGroups(box) {
+    box.querySelectorAll('section, .report-opts').forEach(s => {
+      const hd = s.firstElementChild;
+      if (!hd || hd.tagName !== 'H2') return;
+      const d = keepFold(h('details', { class: 'fold' }, h('summary', null, hd)), 's:' + (s.className || hd.textContent), false);
+      while (s.firstChild) d.append(s.firstChild);
+      s.append(d);
+    });
+    [box, ...box.querySelectorAll('details.fold')].forEach(c => [...c.children].forEach(el => {
+      if (el.tagName !== 'H3') return;
+      const d = keepFold(h('details', { class: 'fold sub' }, h('summary', null)), 'g:' + el.textContent, false);
+      el.before(d);
+      d.firstChild.append(el);
+      let n = d.nextElementSibling;
+      while (n && !/^(H2|H3|DETAILS|SECTION)$/.test(n.tagName) && !n.classList.contains('report-opts') && !(n.classList.contains('actions') && n.querySelector(':scope > .danger'))) {
+        const nx = n.nextElementSibling;
+        d.append(n);
+        n = nx;
+      }
+    }));
+    box.querySelectorAll('details.extra').forEach(d => keepFold(d, 'extra', false));
+  }
 
   function selectEl(opts, value, onchange) {
     const s = h('select', { onchange: e => onchange(e.target.value) }, opts.map(o => h('option', { value: o[0] }, o[1])));
@@ -4055,7 +4104,11 @@ if (typeof document !== 'undefined') {
   }
 
   function renderProps() {
-    const box = $('props');
+    fillProps($('props'));
+    if (selObjs().length < 2) foldGroups($('props'));
+  }
+
+  function fillProps(box) {
     box.textContent = '';
     renderTree();
     trackExtra();
@@ -4148,7 +4201,7 @@ if (typeof document !== 'undefined') {
         ...eventsEditor(b, BAND_EVENTS), ...extraEditor(b),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeBand(b) }, t('props.removerBanda'))));
     } else {
-      box.append(...pageGroups(curPage()),
+      box.append(...pageGroups(curPage()).filter(Boolean),
         h('p', { class: 'muted' }, t('props.selecioneUmaBanda')),
         reportGroups());
     }
@@ -4220,7 +4273,7 @@ if (typeof document !== 'undefined') {
     box.textContent = '';
     const d = report.datasets[dsIndex];
     trackExtra();
-    if (!d) { box.append(h('p', { class: 'muted' }, t('data.adicioneUmDataset')), connectionsSection(), variablesSection()); return; }
+    if (!d) { box.append(h('p', { class: 'muted' }, t('data.adicioneUmDataset')), connectionsSection(), variablesSection()); foldGroups(box); return; }
     const status = h('span', { class: 'status' });
     const btn = h('button', { type: 'button', onclick: () => detectFields(d, status, btn) }, t('data.detectarCampos'));
     box.append(
@@ -4270,6 +4323,7 @@ if (typeof document !== 'undefined') {
       connectionsSection(),
       variablesSection(),
     );
+    foldGroups(box);
   }
 
   function paramsSection(d) {
@@ -4875,6 +4929,29 @@ if (typeof document !== 'undefined') {
     document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAria)); });
   }
 
+  // painéis laterais e réguas ocultáveis; menu Arquivo fecha ao escolher ou ao clicar fora
+  const VIEW_KEYS = { 'view-left': 'sem-esq', 'view-props': 'sem-props', 'view-rulers': 'sem-reguas' };
+  function initChrome() {
+    let hid = [];
+    try { hid = JSON.parse(localStorage.getItem('ofr.ocultos')) || []; } catch (e) { /* sem armazenamento */ }
+    const sync = () => Object.entries(VIEW_KEYS).forEach(([id, cls]) => $(id).setAttribute('aria-pressed', String(!document.body.classList.contains(cls))));
+    const save = () => { try { localStorage.setItem('ofr.ocultos', JSON.stringify(Object.values(VIEW_KEYS).filter(c => document.body.classList.contains(c)))); } catch (e) { /* sem armazenamento */ } };
+    hid.forEach(c => document.body.classList.add(c));
+    Object.entries(VIEW_KEYS).forEach(([id, cls]) => $(id).addEventListener('click', () => { document.body.classList.toggle(cls); sync(); save(); renderRulers(); }));
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.key !== '\\') return;
+      e.preventDefault();
+      const show = document.body.classList.contains('sem-esq') && document.body.classList.contains('sem-props');
+      ['sem-esq', 'sem-props'].forEach(c => document.body.classList.toggle(c, !show));
+      sync(); save(); renderRulers();
+    });
+    sync();
+    const menu = $('menu-arquivo');
+    menu.querySelector('.menu-list').addEventListener('click', e => { if (e.target.closest('button')) menu.open = false; });
+    document.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    menu.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  }
+
   function init() {
     try { setLang(localStorage.getItem('ofr.lang') || 'pt'); } catch (e) { /* sem armazenamento */ }
     try { liveOn = localStorage.getItem('ofr.live') === '1'; } catch (e) { /* sem armazenamento */ }
@@ -4896,6 +4973,7 @@ if (typeof document !== 'undefined') {
       renderAll();
       if (tab === 'preview') renderPreview();
     });
+    initChrome();
     report = loadDraft() || newDefaultReport();
     resetHist();
     $('report-name').addEventListener('input', e => { report.name = e.target.value; changed(); });
