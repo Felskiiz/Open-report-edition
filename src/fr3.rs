@@ -139,9 +139,9 @@ pub fn to_fr3_at(r: &Report, unix_secs: f64) -> String {
         if let Some(m) = d.master.as_ref().filter(|s| !s.is_empty()) {
             a.push(("Master", m.clone()));
         }
-        // O FireDAC do VCL lê os parâmetros só como elemento <Parameters>, não no PropData.
-        let as_el =
-            (d.params_as_element || d.connection == Connection::Fd) && !d.params.is_empty();
+        // O FireDAC do VCL lê os parâmetros só como elemento <Parameters>, não no PropData;
+        // as outras classes recusam o elemento ("cannot find class Parameters").
+        let as_el = class.starts_with("TfrxFD") && !d.params.is_empty();
         if !d.params.is_empty() && !as_el {
             a.push(("PropData", prop_data(left, top, &d.params)));
         }
@@ -1706,6 +1706,15 @@ mod tests {
         tem(&s, &["<Parameters>", "<item Name=\"A\""]);
         let d = linha(&s, "TfrxDialogPage");
         tem(d, &["Width=\"316\"", "ClientWidth=\"300\"", "Height=\"239\"", "ClientHeight=\"200\"", "Font.Name=\"Tahoma\""]);
+    }
+
+    #[test]
+    fn dbx_com_flag_de_elemento_vai_no_propdata() {
+        let j = r#"{"name":"R","page":{"bands":[]},"datasets":[{"name":"Q","connection":"Dbx","sql":"s","fields":[],
+            "params":[{"name":"A","expression":"1"}],"paramsAsElement":true}]}"#;
+        let s = to_fr3_at(&serde_json::from_str(j).unwrap(), 0.0);
+        tem(linha(&s, "TfrxDBXQuery"), &["PropData"]);
+        sem(&s, &["<Parameters>"]);
     }
 
     #[test]
