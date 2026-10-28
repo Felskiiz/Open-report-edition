@@ -318,6 +318,7 @@ include_str!("../web/index.html")
 ),
 "/app.js" => ("text/javascript; charset=utf-8", include_str!("../web/app.js").into()),
 "/desktop.js" => ("text/javascript; charset=utf-8", include_str!("../web/desktop.js").into()),
+"/rolagem.js" => ("text/javascript; charset=utf-8", include_str!("../web/rolagem.js").into()),
 "/pascal.js" => ("text/javascript; charset=utf-8", include_str!("../web/pascal.js").into()),
 "/style.css" => ("text/css; charset=utf-8", include_str!("../web/style.css").into()),
 _ => return None,

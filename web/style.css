@@ -24,6 +24,10 @@
   --select-text: #FAFAFA;
   --tint: rgba(38, 128, 235, 0.3);
   --hover: rgba(255, 255, 255, 0.06);
+  --scroll-thumb: #5A5A5A;
+  --scroll-thumb-hover: #707070;
+  --scroll-thumb-down: #8A8A8A;
+  --scroll-track: rgba(255, 255, 255, 0.04);
   --danger: #EC5B62;
   --warn-bg: #4A3A12;
   --warn-border: #CB6F10;
@@ -420,3 +424,19 @@ details.fold.sub > summary > h3 { color: var(--text); }
 .panel > details.fold:not(.sub) > summary { background: var(--dock); padding: 4px 8px; margin: 0 -10px 6px; border-bottom: 1px solid var(--border); box-shadow: inset 2px 0 var(--accent); border-radius: 0; }
 .panel > details.fold:not(.sub):not([open]) > summary { box-shadow: none; }
 .panel > details.fold:not(.sub) > summary:hover { background: var(--button-down); }
+
+/* barras de rolagem próprias (web/rolagem.js); a nativa some em todo motor */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+.sb-camada { position: fixed; inset: 0; pointer-events: none; z-index: 100000; }
+.sb { position: fixed; width: 12px; height: 12px; pointer-events: auto; border-radius: 6px; transition: background-color .12s; }
+.sb[hidden] { display: none; }
+.sb:hover, .sb.ativo { background: var(--scroll-track); }
+.sb-pol { position: absolute; border-radius: 3px; background: var(--scroll-thumb); transition: background-color .12s, inset .12s; }
+.sb-v .sb-pol { left: 4px; right: 3px; }
+.sb-h .sb-pol { top: 4px; bottom: 3px; }
+.sb-v:hover .sb-pol, .sb-v.ativo .sb-pol { left: 2px; right: 2px; }
+.sb-h:hover .sb-pol, .sb-h.ativo .sb-pol { top: 2px; bottom: 2px; }
+.sb:hover .sb-pol { background: var(--scroll-thumb-hover); }
+.sb.ativo .sb-pol { background: var(--scroll-thumb-down); }
+body.sb-arrastando { user-select: none; cursor: default; }
