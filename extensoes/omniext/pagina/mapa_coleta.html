@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-br"><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1600px;height:1108px;overflow:hidden;background:#f6f3ee;font-family:"Segoe UI",Arial,sans-serif;color:#2b2722}
+#pg{position:relative;width:1600px;height:1108px;padding:38px 44px 0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;height:118px;border-bottom:2px solid #2b2722;padding-bottom:16px}
+.tag{display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#7a7065;margin-bottom:8px}
+.tag b{color:#2e6caa;font-weight:600}
+h1{font-size:34px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
+h1 span{color:#2e6caa}
+.sub{font-size:14px;color:#7a7065;margin-top:6px}
+.kpis{display:flex}
+.kpi{padding:0 0 0 26px;margin-left:26px;border-left:1px solid #d9d1c5;text-align:right}
+.kpi:first-child{border-left:0;margin-left:0}
+.kpi small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a7065}
+.kpi strong{display:block;font-size:28px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi strong i{font-style:normal;font-size:14px;color:#7a7065;font-weight:400;margin-left:3px}
+.kpi.az strong{color:#2e6caa}
+table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}
+th,td{font-weight:400;white-space:nowrap;overflow:hidden}
+.bars td{height:50px;vertical-align:bottom;padding:0 3px}
+.bars .bar{background:#2e6caa;border-radius:2px 2px 0 0;opacity:.85;min-height:1px}
+.bars .lbl{font-size:11px;color:#7a7065;text-align:left;vertical-align:bottom;padding:0 0 2px}
+.dh th{font-size:12px;color:#2b2722;text-align:center;height:34px;border-bottom:1px solid #2b2722;line-height:1.05}
+.dh th small{display:block;font-size:9.5px;color:#9a9085;text-transform:uppercase}
+.dh th.l{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7a7065}
+.dh th.r{text-align:right;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7a7065;padding-right:6px}
+.fds{background:#ece6dc}
+tbody td{height:30px;border-bottom:1px solid #e4ddd2;font-size:11.5px;text-align:center}
+tbody td.c{color:#b9b0a4;font-size:10px;text-align:right;padding-right:8px}
+tbody td.p{text-align:left;padding-right:8px;line-height:1.15}
+td.p b{display:block;font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+td.p small{display:block;font-size:10.5px;color:#8a8075;overflow:hidden;text-overflow:ellipsis}
+tbody td.d{color:#1d2c3c;padding:0;font-size:10.5px;letter-spacing:-.02em}
+tbody td.d.z{color:#cfc7bb}
+tbody td.n{text-align:right;padding-right:6px}
+tbody td.t{font-weight:600;text-align:right;padding-right:6px}
+td.nc{color:#b4532a;font-weight:600}
+tfoot td{height:34px;border-top:2px solid #2b2722;font-size:11.5px;font-weight:600;text-align:center}
+tfoot td.l{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+tfoot td.r{text-align:right;padding-right:6px}
+.rod{position:absolute;left:44px;right:44px;bottom:26px;display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#8a8075;border-top:1px solid #d9d1c5;padding-top:10px}
+.leg{display:flex;align-items:center}
+.leg i{display:inline-block;width:22px;height:10px;margin-left:2px}
+.leg span{margin:0 8px}
+.vazio{margin-top:120px;text-align:center;font-size:20px;color:#8a8075}
+</style></head><body><div id="pg"></div>
+<script>/*DADOS*/</script>
+<script>
+(function(){
+function num(s){if(s===undefined||s===null||s==='')return 0;var v=parseFloat(String(s).replace(',','.'));return isNaN(v)?0:v}
+function fmt(v,c){var neg=v<0;v=Math.abs(v);var p=v.toFixed(c||0).split('.');var i=p[0],o='';while(i.length>3){o='.'+i.slice(-3)+o;i=i.slice(0,-3)}return (neg?'-':'')+i+o+(p[1]?','+p[1]:'')}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function dt(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
+function dd(d){return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear()}
+var ini=dt(DTINI),fim=dt(DTFIM),ND=Math.round((fim-ini)/864e5)+1;if(ND>31)ND=31;if(ND<1)ND=1;
+var SEM=['D','S','T','Q','Q','S','S'],dias=[],fds=[];
+for(var k=0;k<ND;k++){var d=new Date(ini.getFullYear(),ini.getMonth(),ini.getDate()+k);dias.push(d);fds.push(d.getDay()===0||d.getDay()===6)}
+var tot=[],geral=0,ncs=0,maxc=0,prod={};
+for(k=0;k<ND;k++)tot.push(0);
+for(var r=0;r<R.length;r++){var v=R[r][5].split('|');R[r].v=[];for(k=0;k<ND;k++){var x=num(v[k]);R[r].v.push(x);tot[k]+=x;if(x>maxc)maxc=x}geral+=num(R[r][6]);ncs+=num(R[r][9]);prod[R[r][0]]=1}
+var nprod=0;for(var q in prod)if(prod.hasOwnProperty(q))nprod++;
+var diasCol=0,maxd=0;for(k=0;k<ND;k++){if(tot[k]>0)diasCol++;if(tot[k]>maxd)maxd=tot[k]}
+var NP=Math.max(1,Math.ceil(R.length/RPP));
+var h='<div class="top"><div><div class="tag">Mapa de coleta &middot; <b>'+(MODO?'linha da propriedade':'linha da coleta diária')+'</b></div>'+
+'<h1>Linha '+esc(LINHA)+'</h1><div class="sub">'+dd(dias[0])+' a '+dd(dias[ND-1])+' &middot; '+ND+' dias &middot; '+esc(EMPRESA)+'</div></div>'+
+'<div class="kpis"><div class="kpi az"><small>Litros no período</small><strong>'+fmt(geral)+'<i>L</i></strong></div>'+
+'<div class="kpi"><small>Média por dia coletado</small><strong>'+fmt(diasCol?geral/diasCol:0)+'<i>L</i></strong></div>'+
+'<div class="kpi"><small>Produtores</small><strong>'+nprod+'<i>'+R.length+' prop.</i></strong></div>'+
+'<div class="kpi"><small>Não coletas</small><strong'+(ncs?' style="color:#b4532a"':'')+'>'+fmt(ncs)+'</strong></div></div></div>';
+if(!R.length){document.getElementById('pg').innerHTML=h+'<div class="vazio">Nenhuma coleta encontrada para a linha no período.</div>';return}
+var wDia=Math.min(64,Math.floor(930/ND));
+var cols='<colgroup><col style="width:34px"><col><!--d-->';
+for(k=0;k<ND;k++)cols+='<col style="width:'+wDia+'px">';
+cols+='<col style="width:92px"><col style="width:44px"><col style="width:76px"><col style="width:40px"></colgroup>';
+h+='<table>'+cols+'<thead><tr class="bars"><td></td><td class="lbl">Litros por dia &middot; linha toda</td>';
+for(k=0;k<ND;k++)h+='<td'+(fds[k]?' class="fds"':'')+'><div class="bar" style="height:'+(maxd?Math.round(46*tot[k]/maxd):0)+'px"></div></td>';
+h+='<td colspan="4"></td></tr><tr class="dh"><th></th><th class="l">Produtor &middot; propriedade</th>';
+for(k=0;k<ND;k++)h+='<th'+(fds[k]?' class="fds"':'')+'>'+dias[k].getDate()+'<small>'+SEM[dias[k].getDay()]+'</small></th>';
+h+='<th class="r">Total L</th><th class="r">Dias</th><th class="r">Média</th><th class="r">NC</th></tr></thead><tbody>';
+var a=(PAG-1)*RPP,b=Math.min(R.length,a+RPP);
+for(r=a;r<b;r++){var w=R[r];
+h+='<tr><td class="c">'+esc(w[4])+'</td><td class="p"><b>'+esc(w[1]||'(sem cadastro)')+'</b><small>'+esc(w[0])+' &middot; '+esc(w[3]||'sem propriedade')+'</small></td>';
+for(k=0;k<ND;k++){var x=w.v[k],al=x?(0.07+0.5*x/maxc):0;
+h+='<td class="d'+(x?'':' z')+(fds[k]&&!x?' fds':'')+'"'+(x?' style="background:rgba(46,108,170,'+al.toFixed(3)+')'+(al>0.42?';color:#fff':'')+'"':'')+'>'+(x?Math.round(x):'&middot;')+'</td>'}
+h+='<td class="t">'+fmt(num(w[6]))+'</td><td class="n">'+esc(w[7])+'</td><td class="n">'+fmt(num(w[8]))+'</td><td class="n'+(num(w[9])?' nc':'')+'">'+(num(w[9])?fmt(num(w[9])):'')+'</td></tr>'}
+h+='</tbody>';
+if(PAG===NP){h+='<tfoot><tr><td></td><td class="l">Total do dia</td>';
+for(k=0;k<ND;k++)h+='<td'+(fds[k]?' class="fds"':'')+' style="font-size:'+(tot[k]>=1e5?9:10.5)+'px">'+(tot[k]?fmt(tot[k]/1000,1):'')+'</td>';
+h+='<td class="r">'+fmt(geral)+'</td><td class="r">'+diasCol+'</td><td class="r">'+fmt(diasCol?geral/diasCol:0)+'</td><td class="r">'+(ncs?fmt(ncs):'')+'</td></tr></tfoot>'}
+h+='</table><div class="rod"><div class="leg">'+(PAG===NP?'Total do dia em mil litros<span>&middot;</span>':'')+'menos<span></span>';
+for(k=1;k<=5;k++)h+='<i style="background:rgba(46,108,170,'+(0.07+0.1*k).toFixed(2)+')"></i>';
+h+='<span>mais litros</span>&middot;<span>sábados e domingos sombreados</span></div><div>'+esc(GERADO)+' &middot; Página '+PAG+' de '+NP+'</div></div>';
+document.getElementById('pg').innerHTML=h;
+})();
+</script></body></html>
