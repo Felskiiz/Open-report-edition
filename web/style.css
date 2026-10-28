@@ -1,9 +1,10 @@
 /* Hallmark · checked: 2026-10-28 · genre: modern-minimal (inferred) · shape: app screen
  * floor: tokens, untracked heads, overflow clip, focus on summary · structural: panels, rulers, file menu and groups retract
- * identity: Photoshop, Adobe Spectrum greys and blue (dark: panels #323232, pasteboard #282828; light under prefers-color-scheme)
+ * identity: Photoshop, Adobe Spectrum greys and blue (dark: panels #323232, pasteboard #282828; dark only)
  * waive 7b: --paper and --ink are the printed sheet, which is white paper with black ink in the .fr3 output
  * built: the project · redesign: polish · v2.0.0 */
 :root {
+  color-scheme: dark;
   --bg: #252525;
   --surface: #323232;
   --dock: #282828;
@@ -47,32 +48,6 @@
   --paper-edge: #b4b9bf;
   --paper-strip-text: #4a4f55;
   --paper-select-text: #1d4f87;
-}
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #EAEAEA;
-    --surface: #F5F5F5;
-    --dock: #E1E1E1;
-    --input: #FCFCFC;
-    --input-border: #B3B3B3;
-    --button: #E1E1E1;
-    --button-hover: #CACACA;
-    --button-down: #B3B3B3;
-    --text: #2C2C2C;
-    --muted: #6E6E6E;
-    --border: #CACACA;
-    --canvas: #CACACA;
-    --accent: #1473E6;
-    --accent-text: #FAFAFA;
-    --focus: #2680EB;
-    --select: #D0D0D0;
-    --select-text: #1A1A1A;
-    --tint: rgba(20, 115, 230, 0.25);
-    --hover: rgba(0, 0, 0, 0.05);
-    --danger: #C9252D;
-    --warn-bg: #FDF0E0;
-    --warn-border: #CB6F10;
-  }
 }
 
 * { box-sizing: border-box; }

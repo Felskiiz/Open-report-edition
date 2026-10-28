@@ -48,7 +48,34 @@ const CONTROL_KINDS = ['Button', 'Label', 'Edit', 'CheckBox', 'ComboBox', 'DateE
 const CONTROL_KINDS_ALL = CONTROL_KINDS.concat('Custom');
 const CAPTION_KINDS = ['Button', 'Label', 'CheckBox', 'GroupBox', 'BitBtn', 'Custom'];
 const CONTROL_LABEL = { Button: 'Botão', Label: 'Rótulo', Edit: 'Campo de texto', CheckBox: 'Caixa de seleção', ComboBox: 'Lista suspensa', DateEdit: 'Data', GroupBox: 'Moldura', BitBtn: 'Botão com glifo', Custom: 'Componente' };
-const CONTROL_SIZE = { Button: [76, 24], Label: [64, 16], Edit: [120, 20], CheckBox: [96, 16], ComboBox: [120, 20], DateEdit: [120, 20], GroupBox: [200, 120], BitBtn: [76, 24], Custom: [120, 60] };
+const CONTROL_SIZE = { Button: [75, 25], Label: [83, 13], Edit: [121, 21], CheckBox: [97, 17], ComboBox: [145, 21], DateEdit: [145, 21], GroupBox: [185, 105], BitBtn: [75, 25], Custom: [120, 60] };
+// paleta da página de diálogo, com tamanho e atributos que o FastReport 6.7 (Omni) grava ao soltar cada controle; valor null = nome do controle
+const C_BTN = -16777201, C_WIN = -16777211;
+const CONTROL_PALETTE = [
+  ['Label', 'Label', '', 83, 13, 'c', [['Color', C_BTN]]],
+  ['Edit', 'Edit', '', 121, 21, 't', [['Color', C_WIN], ['MaxLength', '0'], ['PasswordChar', '0']]],
+  ['Memo', 'Custom', 'TfrxMemoControl', 185, 89, '', [['Color', C_WIN], ['Lines.Text', null], ['MaxLength', '0']]],
+  ['Button', 'Button', '', 75, 25, 'c', []],
+  ['CheckBox', 'CheckBox', '', 97, 17, 'c', [['Color', C_BTN]]],
+  ['RadioButton', 'Custom', 'TfrxRadioButtonControl', 113, 17, 'c', [['TabStop', 'False'], ['Color', C_BTN]]],
+  ['ListBox', 'Custom', 'TfrxListBoxControl', 121, 97, '', [['Color', C_WIN], ['Items.Text', '']]],
+  ['ComboBox', 'ComboBox', '', 145, 21, 't', [['Color', C_WIN], ['ItemIndex', '-1']]],
+  ['Panel', 'Custom', 'TfrxPanelControl', 185, 41, 'c', [['Color', C_BTN]]],
+  ['GroupBox', 'GroupBox', '', 185, 105, 'c', [['Color', C_BTN]]],
+  ['PageControl', 'Custom', 'TfrxPageControl', 185, 105, '', []],
+  ['DateEdit', 'DateEdit', '', 145, 21, '', [['Color', C_WIN], ['WeekNumbers', 'False']]],
+  ['Image', 'Custom', 'TfrxImageControl', 100, 100, '', []],
+  ['Bevel', 'Custom', 'TfrxBevelControl', 50, 50, '', []],
+  ['BitBtn', 'BitBtn', '', 75, 25, 'c', []],
+  ['SpeedButton', 'Custom', 'TfrxSpeedButtonControl', 82, 22, '', [['GroupIndex', '0']]],
+  ['MaskEdit', 'Custom', 'TfrxMaskEditControl', 121, 21, '', [['Color', C_WIN], ['MaxLength', '0'], ['Text', null]]],
+  ['CheckListBox', 'Custom', 'TfrxCheckListBoxControl', 121, 97, '', [['Color', C_WIN], ['Items.Text', '']]],
+  ['DBLookupComboBox', 'Custom', 'TfrxDBLookupComboBox', 181, 53, '', [['DropDownWidth', '0'], ['DropDownRows', '7']]],
+].map(([id, kind, cls, w, hgt, own, extra]) => ({ id, kind, cls, w, h: hgt, caption: own === 'c', text: own === 't', extra: [['ShowHint', 'True']].concat(extra).map(([k, v]) => [k, v == null ? v : String(v)]) }));
+const PALETTE_LABEL = { Memo: 'Memo', RadioButton: 'Botão de opção', ListBox: 'Lista', Panel: 'Painel', PageControl: 'Abas', Image: 'Imagem', Bevel: 'Chanfro', SpeedButton: 'Botão rápido', MaskEdit: 'Campo com máscara', CheckListBox: 'Lista de marcação', DBLookupComboBox: 'Lista do banco' };
+const paletteLabel = id => CONTROL_LABEL[id] || PALETTE_LABEL[id];
+// rótulo do controle na interface: Custom com classe da paleta leva o nome dela
+const ctlLabel = c => { const d = c.kind === 'Custom' && CONTROL_PALETTE.find(x => x.cls === c.class); return d ? paletteLabel(d.id) : CONTROL_LABEL[c.kind]; };
 const CONTROL_EVENTS = ['OnClick', 'OnDblClick', 'OnChange', 'OnEnter', 'OnExit', 'OnKeyDown', 'OnKeyPress', 'OnKeyUp', 'OnMouseDown', 'OnMouseMove', 'OnMouseUp'];
 const DIALOG_EVENTS = ['OnShow', 'OnHide', 'OnActivate', 'OnDeactivate', 'OnClick', 'OnDblClick', 'OnKeyDown', 'OnKeyPress', 'OnKeyUp', 'OnMouseDown', 'OnMouseMove', 'OnMouseUp', 'OnResize'];
 const DEFAULT_SCRIPT = 'begin\n\nend.';
@@ -814,18 +841,22 @@ function newPage(r, from) {
 function newDialogPage(r) {
   const p = newPage(r, null);
   p.name = uniqueName(r, 'Dialog');
-  Object.assign(p, { kind: 'Dialog', caption: p.name, width: 300, height: 200 });
+  Object.assign(p, { kind: 'Dialog', caption: p.name, width: 300, height: 200, extra: [['DoubleBuffered', 'False'], ['Scaled', 'True']] });
   return p;
 }
 
-function makeControl(r, kind, left, top) {
-  const name = uniqueName(r, kind);
-  const sz = CONTROL_SIZE[kind];
-  return {
-    name, kind, left, top, width: sz[0], height: sz[1],
-    caption: CAPTION_KINDS.includes(kind) ? name : '',
-    text: '', modalResult: 0, items: [], checked: false, events: {},
+// id: entrada da CONTROL_PALETTE
+function makeControl(r, id, left, top) {
+  const d = CONTROL_PALETTE.find(x => x.id === id);
+  const name = uniqueName(r, id);
+  const c = {
+    name, kind: d.kind, left, top, width: d.w, height: d.h,
+    caption: d.caption ? name : '',
+    text: d.text ? name : '', modalResult: 0, items: [], checked: false, events: {},
+    extra: d.extra.map(([k, v]) => [k, v == null ? name : v]),
   };
+  if (d.cls) c.class = d.cls;
+  return c;
 }
 
 // posição dentro do formulário, na grade
@@ -1958,6 +1989,15 @@ const I18N = {
     'tbl.data': 'Data',
     'tbl.moldura': 'Moldura',
     'tbl.botaoComGlifo': 'Botão com glifo',
+    'tbl.botaoDeOpcao': 'Botão de opção',
+    'tbl.lista': 'Lista',
+    'tbl.painel': 'Painel',
+    'tbl.abas': 'Abas',
+    'tbl.chanfro': 'Chanfro',
+    'tbl.botaoRapido': 'Botão rápido',
+    'tbl.campoComMascara': 'Campo com máscara',
+    'tbl.listaDeMarcacao': 'Lista de marcação',
+    'tbl.listaDoBanco': 'Lista do banco',
     'tbl.numerico': 'Numérico',
     'tbl.numerico2Casas': 'Numérico, 2 casas (%2.2n)',
     'tbl.numericoInteiro2': 'Numérico, inteiro (%2.0n)',
@@ -2378,6 +2418,15 @@ const I18N = {
     'tbl.data': 'Date',
     'tbl.moldura': 'Frame',
     'tbl.botaoComGlifo': 'Glyph button',
+    'tbl.botaoDeOpcao': 'Radio button',
+    'tbl.lista': 'List box',
+    'tbl.painel': 'Panel',
+    'tbl.abas': 'Page control',
+    'tbl.chanfro': 'Bevel',
+    'tbl.botaoRapido': 'Speed button',
+    'tbl.campoComMascara': 'Masked edit',
+    'tbl.listaDeMarcacao': 'Check list box',
+    'tbl.listaDoBanco': 'DB lookup combo',
     'tbl.numerico': 'Numeric',
     'tbl.numerico2Casas': 'Numeric, 2 decimals (%2.2n)',
     'tbl.numericoInteiro2': 'Numeric, integer (%2.0n)',
@@ -2741,7 +2790,7 @@ function t(key, ...args) {
 }
 const tx = t;
 // tabelas de rótulos que o código guarda prontas: reescritas no lugar a cada troca de idioma
-const TR_TABLES = [BAND_LABEL, OBJ_LABEL, CONTROL_LABEL, ALIGNS, VALIGNS, BORDER_STYLES, BORDER_SIDES, SHAPES, CHECK_STYLES, GRADIENTS, FORMAT_PRESETS, FR3_FUNCS];
+const TR_TABLES = [BAND_LABEL, OBJ_LABEL, CONTROL_LABEL, PALETTE_LABEL, ALIGNS, VALIGNS, BORDER_STYLES, BORDER_SIDES, SHAPES, CHECK_STYLES, GRADIENTS, FORMAT_PRESETS, FR3_FUNCS];
 const TR_SNAP = JSON.parse(JSON.stringify(TR_TABLES));
 const TR_KEY = {};
 Object.keys(I18N.pt).forEach(k => { TR_KEY[I18N.pt[k]] = k; });
@@ -3596,14 +3645,14 @@ if (typeof document !== 'undefined') {
     box.textContent = '';
     if (curPage().kind === 'Dialog') {
       box.append(
-        fold('l:controles', t('ui.controles'), true, h('div', { class: 'btn-col' }, CONTROL_KINDS.map(k => h('button', {
+        fold('l:controles', t('ui.controles'), true, h('div', { class: 'btn-col' }, CONTROL_PALETTE.map(({ id: k }) => h('button', {
           type: 'button',
           class: 'tool',
           draggable: true,
           title: t('ui.arrasteParaO'),
           ondragstart: e => { dragData = { t: 'ctl', kind: k }; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'copy'; },
           onclick: () => addControl(k),
-        }, CONTROL_LABEL[k])))),
+        }, paletteLabel(k))))),
         fold('l:arvore', t('err.relatorio'), true, h('section', { id: 'tree' })));
       renderTree();
       return;
@@ -4073,7 +4122,7 @@ if (typeof document !== 'undefined') {
     const p = curPage(), c = selCtl();
     if (c) {
       const k = c.kind;
-      return [h('h2', null, t(t('props.controle0'), CONTROL_LABEL[k].toLowerCase())), nameField(c, 'ctl'),
+      return [h('h2', null, t(t('props.controle0'), ctlLabel(c).toLowerCase())), nameField(c, 'ctl'),
         numField(t('tbl.esquerda'), c, 'left', 0), numField(t('tbl.topo'), c, 'top', 0), numField(t('ui.largura'), c, 'width', GRID), numField(t('ui.altura'), c, 'height', GRID),
         k === 'Custom' ? row(t('props.classe'), h('input', { type: 'text', value: c.class || '', readOnly: true })) : null,
         CAPTION_KINDS.includes(k) ? row('Caption', h('input', { type: 'text', value: c.caption, spellcheck: false, oninput: e => { c.caption = e.target.value; edited(); } })) : null,

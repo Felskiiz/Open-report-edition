@@ -988,7 +988,9 @@ fn memo_extras(a: &mut Attrs, o: &Obj) {
     }
     if let Some(u) = o.url.as_ref().filter(|u| !u.is_empty()) {
         a.push(("Hyperlink.Kind", "hkURL".into()));
-        a.push(("Hyperlink.Expression", u.clone()));
+        // Expression é compilada como script: URL fixa vai em Value, que é literal
+        let expr = u.contains('<') || u.starts_with('\'');
+        a.push((if expr { "Hyperlink.Expression" } else { "Hyperlink.Value" }, u.clone()));
     }
     if !o.tag_str.is_empty() {
         a.push(("TagStr", o.tag_str.clone()));
@@ -1872,6 +1874,13 @@ mod tests {
             linha(&s, "TfrxPageFooter"),
             &["RowCount", "Columns", "Visible", "KeepTogether"],
         );
+    }
+
+    #[test]
+    fn hyperlink_literal_vai_em_value() {
+        let s = render(&obj("Memo", r#","url":"https://github.com/Felskiiz/open-fast-report""#));
+        tem(&s, &["Hyperlink.Value=\"https://github.com/Felskiiz/open-fast-report\""]);
+        sem(&s, &["Hyperlink.Expression"]);
     }
 
     #[test]
