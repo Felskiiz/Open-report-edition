@@ -1,0 +1,103 @@
+name: build
+on:
+ workflow_dispatch:
+ push:
+  tags: ['v*']
+  branches: ['**']
+  paths:
+   - '.github/workflows/build.yml'
+   - 'packaging/**'
+permissions:
+ contents: read
+env:
+ CARGO_TERM_COLOR: always
+ CARGO_INCREMENTAL: 0
+jobs:
+ linux:
+  runs-on: ubuntu-22.04
+  steps:
+   - uses: actions/checkout@v4
+   - name: Liberar disco
+     run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+   - name: Dependências de sistema
+     run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends build-essential ccache clang cmake curl gperf libdbus-1-dev libfontconfig1-dev libfreetype6-dev libgl1-mesa-dri libgles2-mesa-dev libegl1-mesa-dev libglib2.0-dev libharfbuzz-dev liblzma-dev libudev-dev libunwind-dev libvulkan1 libwayland-dev libx11-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-0 libxmu-dev llvm-dev m4 python3 xorg-dev desktop-file-utils
+   - uses: dtolnay/rust-toolchain@stable
+   - uses: Swatinem/rust-cache@v2
+     with:
+      shared-key: linux-release
+   - name: Compilar
+     run: cargo build --release --locked
+   - name: Montar o AppImage
+     env:
+      APPIMAGE_EXTRACT_AND_RUN: 1
+      ARCH: x86_64
+     run: |
+      curl -fsSL -o linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+      chmod +x linuxdeploy
+      desktop-file-validate packaging/open-fast-report.desktop || true
+      mkdir -p AppDir/usr/share/mime/packages AppDir/usr/share/icons/hicolor/scalable/apps
+      cp packaging/open-fast-report.xml AppDir/usr/share/mime/packages/
+      cp packaging/open-fast-report.svg AppDir/usr/share/icons/hicolor/scalable/apps/
+      ./linuxdeploy --appdir AppDir \
+       --executable target/release/open_fast_report \
+       --desktop-file packaging/open-fast-report.desktop \
+       --icon-file packaging/open-fast-report.png \
+       --output appimage
+      mkdir dist
+      mv Open_Fast_Report-*.AppImage dist/Open_Fast_Report-x86_64.AppImage
+      ls -lh dist
+   - uses: actions/upload-artifact@v4
+     with:
+      name: open-fast-report-linux-x86_64
+      path: dist/Open_Fast_Report-x86_64.AppImage
+      if-no-files-found: error
+ windows:
+  runs-on: windows-latest
+  steps:
+   - uses: actions/checkout@v4
+   - run: git config --system core.longpaths true
+   - uses: actions/setup-python@v5
+     with:
+      python-version: '3.12'
+   - uses: dtolnay/rust-toolchain@stable
+   - uses: Swatinem/rust-cache@v2
+     with:
+      shared-key: windows-release
+   - name: Compilar (subsystem windows, sem console)
+     shell: bash
+     env:
+      LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
+     run: cargo rustc --release --locked --bin open_fast_report -- -C link-arg=/SUBSYSTEM:WINDOWS -C link-arg=/ENTRY:mainCRTStartup
+   - name: Empacotar
+     shell: pwsh
+     run: |
+      New-Item -ItemType Directory dist/Open_Fast_Report | Out-Null
+      Copy-Item target/release/open_fast_report.exe dist/Open_Fast_Report/
+      Copy-Item THIRD_PARTY.md dist/Open_Fast_Report/
+      Get-ChildItem target/release/*.dll -ErrorAction SilentlyContinue | Copy-Item -Destination dist/Open_Fast_Report/
+      Compress-Archive -Path dist/Open_Fast_Report -DestinationPath dist/Open_Fast_Report-windows-x86_64.zip
+      Get-ChildItem dist/Open_Fast_Report | Format-Table Name, Length
+   - uses: actions/upload-artifact@v4
+     with:
+      name: open-fast-report-windows-x86_64
+      path: dist/Open_Fast_Report-windows-x86_64.zip
+      if-no-files-found: error
+ release:
+  if: startsWith(github.ref, 'refs/tags/v')
+  needs: [linux, windows]
+  runs-on: ubuntu-latest
+  permissions:
+   contents: write
+  steps:
+   - uses: actions/download-artifact@v4
+     with:
+      path: dist
+      merge-multiple: true
+   - uses: softprops/action-gh-release@v2
+     with:
+      files: |
+       dist/Open_Fast_Report-x86_64.AppImage
+       dist/Open_Fast_Report-windows-x86_64.zip
+      generate_release_notes: true

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Open Fast Report
+Comment=Visualizador e editor de relatórios FastReport (.fr3)
+Exec=open_fast_report %f
+Icon=open-fast-report
+Terminal=false
+Categories=Office;Development;
+MimeType=application/x-fastreport-fr3;
