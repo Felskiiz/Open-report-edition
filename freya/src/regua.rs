@@ -1,0 +1,92 @@
+// Desenho direto em Skia: réguas em mm e a grade de pontos das bandas.
+use freya::engine::prelude::*;
+use freya::prelude::CanvasContext;
+
+pub const PX_MM: f32 = 96.0 / 25.4;
+pub const LARGURA_PAGINA: f32 = 718.11;
+pub const RESPIRO: f32 = 24.0;
+
+thread_local! {
+    static FONTE: Option<Font> = {
+        let mgr = FontMgr::new();
+        mgr.match_family_style("Space Grotesk", FontStyle::normal())
+            .map(|tf| Font::from_typeface(tf, 9.0))
+    };
+}
+
+fn traco(cor: Color) -> Paint {
+    let mut p = Paint::default();
+    p.set_color(cor);
+    p.set_style(PaintStyle::Stroke);
+    p.set_stroke_width(1.0);
+    p
+}
+
+/// Régua horizontal: a origem acompanha a página centralizada no palco.
+pub fn horizontal(ctx: &mut CanvasContext) {
+    let (w, h) = (ctx.size.width, ctx.size.height);
+    let origem = ((w - LARGURA_PAGINA) / 2.0).max(RESPIRO).floor();
+    desenhar(ctx.canvas, w, h, origem, true);
+}
+
+/// Régua vertical: rola junto com o palco, origem no respiro de cima.
+pub fn vertical(ctx: &mut CanvasContext) {
+    let (w, h) = (ctx.size.width, ctx.size.height);
+    desenhar(ctx.canvas, w, h, RESPIRO, false);
+}
+
+fn desenhar(c: &Canvas, w: f32, h: f32, origem: f32, horiz: bool) {
+    let comprimento = if horiz { w } else { h };
+    let espessura = if horiz { h } else { w };
+    let risco = traco(Color::from_rgb(0x6A, 0x6A, 0x6A));
+    let borda = traco(Color::from_rgb(0x1E, 0x1E, 0x1E));
+    let mut texto = Paint::default();
+    texto.set_anti_alias(true);
+    texto.set_color(Color::from_rgb(0xB0, 0xB0, 0xB0));
+    if horiz {
+        c.draw_line((0.0, h - 0.5), (w, h - 0.5), &borda);
+    } else {
+        c.draw_line((w - 0.5, 0.0), (w - 0.5, h), &borda);
+    }
+    let inicio = -(origem / PX_MM).floor() as i32;
+    let fim = ((comprimento - origem) / PX_MM).ceil() as i32;
+    FONTE.with(|fonte| {
+        for mm in inicio..=fim {
+            let pos = (origem + mm as f32 * PX_MM).round() + 0.5;
+            let t = if mm % 10 == 0 { espessura } else if mm % 5 == 0 { 7.0 } else { 3.0 };
+            if horiz {
+                c.draw_line((pos, h - t), (pos, h), &risco);
+            } else {
+                c.draw_line((w - t, pos), (w, pos), &risco);
+            }
+            if mm % 10 == 0 && mm >= 0 {
+                if let Some(f) = fonte {
+                    let s = (mm / 10).to_string();
+                    if horiz {
+                        c.draw_str(&s, (pos + 3.0, 10.0), f, &texto);
+                    } else {
+                        c.draw_str(&s, (3.0, pos + 10.0), f, &texto);
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// Grade pontilhada da área da banda: um ponto a cada 4 px.
+pub fn pontos(ctx: &mut CanvasContext) {
+    let (w, h) = (ctx.size.width, ctx.size.height);
+    let mut p = Paint::default();
+    p.set_anti_alias(true);
+    p.set_color(Color::from_rgb(0xC9, 0xCD, 0xD2));
+    p.set_style(PaintStyle::Fill);
+    let mut y = 2.0;
+    while y < h {
+        let mut x = 2.0;
+        while x < w {
+            ctx.canvas.draw_circle((x, y), 0.6, &p);
+            x += 4.0;
+        }
+        y += 4.0;
+    }
+}
