@@ -1,5 +1,7 @@
 // Open Fast Report em Freya: as quatro abas do editor (Design, Dados, Prévia, Código), só o visual,
 // desenhadas como app de desktop no padrão do macOS (ver tema.rs para as regras travadas).
+// A aparência segue o sistema por padrão; o botão da barra alterna Sistema → Clara → Escura e a escolha
+// fica em ~/.config/open-fast-report/freya-aparencia.
 // Variáveis de teste: OFR_TEMA=claro|escuro força a aparência; OFR_ABA=0..3 abre numa aba.
 mod aba_dados;
 mod codigo;
@@ -31,21 +33,48 @@ fn main() {
     )
 }
 
-fn tema_do_sistema() -> Tema {
+fn arquivo_aparencia() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?;
+    Some(base.join("open-fast-report").join("freya-aparencia"))
+}
+
+fn aparencia_inicial() -> u8 {
+    match std::env::var("OFR_TEMA").as_deref() {
+        Ok("claro") => return 1,
+        Ok("escuro") => return 2,
+        _ => {}
+    }
+    match arquivo_aparencia().and_then(|p| std::fs::read_to_string(p).ok()).as_deref().map(str::trim) {
+        Some("clara") => 1,
+        Some("escura") => 2,
+        _ => 0,
+    }
+}
+
+fn salvar_aparencia(a: u8) {
+    if let Some(p) = arquivo_aparencia() {
+        let _ = std::fs::create_dir_all(p.parent().unwrap());
+        let _ = std::fs::write(p, ["sistema", "clara", "escura"][a as usize]);
+    }
+}
+
+fn tema_atual(aparencia: u8) -> Tema {
     let p = Platform::get();
     let acento = p.accent_color.read().0.map(|c| ((c.red * 255.0) as u8, (c.green * 255.0) as u8, (c.blue * 255.0) as u8));
-    let escuro = match std::env::var("OFR_TEMA").as_deref() {
-        Ok("claro") => false,
-        Ok("escuro") => true,
+    let escuro = match aparencia {
+        1 => false,
+        2 => true,
         _ => *p.preferred_theme.read() == PreferredTheme::Dark,
     };
     if escuro { Tema::escuro(acento) } else { Tema::claro(acento) }
 }
 
 fn app() -> impl IntoElement {
-    definir(tema_do_sistema());
+    let aparencia = use_state(aparencia_inicial);
+    definir(tema_atual(*aparencia.read()));
     let tm = t();
     let ui = Ui {
+        aparencia,
         sel: use_state(|| Sel::Pagina),
         hv: use_state(|| ""),
         aba: use_state(|| std::env::var("OFR_ABA").ok().and_then(|v| v.parse().ok()).unwrap_or(0usize).min(3)),
@@ -83,6 +112,18 @@ fn app() -> impl IntoElement {
         .child(rect().width(Size::fill()).height(Size::flex(1.0)).child(corpo))
 }
 
+/// Alterna a aparência: Sistema → Clara → Escura. O ícone mostra a escolha atual.
+fn botao_aparencia(ui: Ui) -> Rect {
+    let a = *ui.aparencia.read();
+    let svg = [lucide::sun_moon, lucide::sun, lucide::moon][a as usize];
+    botao_icone(ui, "tb-aparencia", svg, false, true).on_press(move |_| {
+        let mut s = ui.aparencia;
+        let novo = (a + 1) % 3;
+        *s.write() = novo;
+        salvar_aparencia(novo);
+    })
+}
+
 /// Barra de ferramentas unificada: documento à esquerda, abas no centro, ações à direita.
 fn barra_ferramentas(ui: Ui) -> Rect {
     let tm = t();
@@ -114,6 +155,7 @@ fn barra_ferramentas(ui: Ui) -> Rect {
         .child(botao_icone(ui, "tb-refazer", lucide::redo_2, false, false))
         .child(rect().width(Size::px(4.0)))
         .child(botao_icone(ui, "tb-abrir", lucide::folder_open, false, true))
+        .child(botao_aparencia(ui))
         .child(botao_icone(ui, "tb-inspetor", lucide::panel_right, design && *ui.inspetor.read(), design).on_press(move |_| {
             let mut l = ui.inspetor;
             let v = *l.read();

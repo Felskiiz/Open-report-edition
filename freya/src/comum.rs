@@ -30,6 +30,8 @@ pub struct Ui {
     pub dialogo: State<bool>,
     pub lateral: State<bool>,
     pub inspetor: State<bool>,
+    /// aparência: 0 = a do sistema, 1 = clara, 2 = escura
+    pub aparencia: State<u8>,
 }
 
 impl Ui {
