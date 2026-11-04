@@ -24,6 +24,8 @@ fn main() {
             WindowConfig::new(app)
                 .with_size(1600.0, 900.0)
                 .with_title("Open Fast Report — Freya")
+                // classe da janela = nome do .desktop, para o lançador e o alternador acharem o ícone
+                .with_app_id("open-report-edition-freya")
                 .with_background((0x25, 0x25, 0x27)),
         ),
     )
