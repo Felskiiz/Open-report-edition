@@ -1141,7 +1141,7 @@ mod tests {
 
     #[test]
     fn exemplo_clientes() {
-        let r: Report = serde_json::from_str(include_str!("../exemplos/clientes.json")).unwrap();
+        let r: Report = serde_json::from_str(include_str!("../../exemplos/clientes.json")).unwrap();
         let s = to_fr3_at(&r, 0.0);
         for c in [
             "<TfrxReport ",
@@ -1511,7 +1511,7 @@ mod tests {
 
     #[test]
     fn exemplo_v2_recursos() {
-        let r: Report = serde_json::from_str(include_str!("../exemplos/clientes.json")).unwrap();
+        let r: Report = serde_json::from_str(include_str!("../../exemplos/clientes.json")).unwrap();
         let s = to_fr3_at(&r, 0.0);
         for c in [
             "<TfrxGroupHeader ",

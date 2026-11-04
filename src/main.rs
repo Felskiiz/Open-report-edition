@@ -1,10 +1,6 @@
-mod db;
-mod fr3;
-mod fr3_import;
-mod heranca;
 mod janela;
-mod model;
-mod sql;
+
+use ofr_nucleo::{db, fr3, fr3_import, heranca, model, sql};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

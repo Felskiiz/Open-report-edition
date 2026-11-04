@@ -1975,7 +1975,7 @@ mod tests {
 
     #[test]
     fn ida_e_volta_do_exemplo() {
-        let a: Report = serde_json::from_str(include_str!("../exemplos/clientes.json")).unwrap();
+        let a: Report = serde_json::from_str(include_str!("../../exemplos/clientes.json")).unwrap();
         let (b, avisos) = from_fr3_avisos(&crate::fr3::to_fr3(&a)).unwrap();
         assert!(avisos.is_empty(), "{avisos:?}");
         assert_eq!(b.name, a.name);

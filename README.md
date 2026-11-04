@@ -1,5 +1,20 @@
 editor de fast report 3 open source
 
+## Estrutura
+
+O repositório é um workspace Cargo com três pacotes:
+
+- `nucleo/` (`ofr-nucleo`): modelo do relatório, leitura e gravação de `.fr3`,
+  herança e acesso a banco. Os testes de formato ficam aqui.
+- `.` (`open_fast_report`): o app web, com a interface em `web/`.
+- `freya/` (`ofr-freya`): a interface nativa em Freya, sobre o mesmo núcleo.
+
+`cargo build --release` gera o app web e o núcleo. A interface Freya sai com
+`cargo build --release -p ofr-freya` e abre um arquivo com
+`target/release/ofr-freya relatorio.fr3`. Os testes dela rodam sem janela
+(`cargo test --release -p ofr-freya`). Ainda faltam portar para a Freya a
+execução da prévia (script, expressões e dados) e o teste de consulta no banco.
+
 ## Recursos externos
 
 Componentes, modelo e exemplos que não podem ir para o repositório ficam em
