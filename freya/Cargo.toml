@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-freya = { version = "0.4.3", features = ["engine"] }
+freya = { version = "0.4.3", features = ["engine", "icons-lucide"] }
+bytes = "1"
 
 [workspace]

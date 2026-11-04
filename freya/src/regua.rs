@@ -2,6 +2,8 @@
 use freya::engine::prelude::*;
 use freya::prelude::CanvasContext;
 
+use crate::tema::{Cor, FONTE as FAMILIA, t};
+
 pub const PX_MM: f32 = 96.0 / 25.4;
 pub const LARGURA_PAGINA: f32 = 718.11;
 pub const RESPIRO: f32 = 24.0;
@@ -9,7 +11,7 @@ pub const RESPIRO: f32 = 24.0;
 thread_local! {
     static FONTE: Option<Font> = {
         let mgr = FontMgr::new();
-        mgr.match_family_style("Space Grotesk", FontStyle::normal())
+        mgr.match_family_style(FAMILIA, FontStyle::normal())
             .map(|tf| Font::from_typeface(tf, 9.0))
     };
 }
@@ -38,11 +40,13 @@ pub fn vertical(ctx: &mut CanvasContext) {
 fn desenhar(c: &Canvas, w: f32, h: f32, origem: f32, horiz: bool) {
     let comprimento = if horiz { w } else { h };
     let espessura = if horiz { h } else { w };
-    let risco = traco(Color::from_rgb(0x6A, 0x6A, 0x6A));
-    let borda = traco(Color::from_rgb(0x1E, 0x1E, 0x1E));
+    let tm = t();
+    let rgb = |c: Cor| Color::from_rgb(c.0, c.1, c.2);
+    let risco = traco(rgb(tm.regua_risco));
+    let borda = traco(rgb(tm.separador));
     let mut texto = Paint::default();
     texto.set_anti_alias(true);
-    texto.set_color(Color::from_rgb(0xB0, 0xB0, 0xB0));
+    texto.set_color(rgb(tm.texto2));
     if horiz {
         c.draw_line((0.0, h - 0.5), (w, h - 0.5), &borda);
     } else {
@@ -78,7 +82,7 @@ pub fn pontos(ctx: &mut CanvasContext) {
     let (w, h) = (ctx.size.width, ctx.size.height);
     let mut p = Paint::default();
     p.set_anti_alias(true);
-    p.set_color(Color::from_rgb(0xC9, 0xCD, 0xD2));
+    p.set_color(Color::from_rgb(0xD1, 0xD1, 0xD6));
     p.set_style(PaintStyle::Fill);
     let mut y = 2.0;
     while y < h {
@@ -95,7 +99,7 @@ pub fn pontos(ctx: &mut CanvasContext) {
 pub fn icone_imagem(ctx: &mut CanvasContext) {
     let c = ctx.canvas;
     let k = ctx.size.width / 24.0;
-    let mut p = traco(Color::from_rgb(0x6A, 0x70, 0x78));
+    let mut p = traco(Color::from_rgb(0x8E, 0x8E, 0x93));
     p.set_anti_alias(true);
     p.set_stroke_width(1.5 * k);
     c.draw_rect(Rect::from_xywh(3.0 * k, 4.0 * k, 18.0 * k, 16.0 * k), &p);

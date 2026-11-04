@@ -1,0 +1,25 @@
+// Dados do curva_abc.fr3 fora da Page1: datasets, variáveis, script e diálogo. Extraído uma vez à mão do .fr3.
+
+pub struct Param { pub nome: &'static str, pub tipo: &'static str }
+pub struct Dataset { pub nome: &'static str, pub sql: &'static str, pub params: &'static [Param], pub campos: &'static [&'static str] }
+
+pub const DATASETS: &[Dataset] = &[
+    Dataset { nome: "qry", sql: "SET NOCOUNT ON;\n\nDECLARE @DATA_INI   date = :DTINI;\nDECLARE @DATA_FIM   date = :DTFIM;   -- inclusivo\nDECLARE @EMP_CODIGO int  = :EMP;     -- empresa logada\n\nWITH itens AS (\n    SELECT\n        d.VDE_PRODUTO                                       AS PRO_CODIGO,\n        SUM(d.VDE_QUANTIDADE)                               AS QUANTIDADE,\n        COUNT(DISTINCT v.VEN_ID)                            AS QTDE_VENDAS,\n        SUM(d.VDE_VALOR_TOTAL_ITEM)                         AS FATURAMENTO,\n        SUM(d.VDE_CUSTO * d.VDE_QUANTIDADE)                 AS CUSTO\n    FROM VENDA v\n    JOIN VENDA_DETALHE d ON d.VDE_VEN_ID = v.VEN_ID\n    WHERE v.VEN_CANCELADO = 0\n      AND ISNULL(d.VDE_BONIFICADO, 0) = 0\n      AND d.VDE_PRODUTO > 0\n      AND v.VEN_DATA_INCLUSAO >= @DATA_INI\n      AND v.VEN_DATA_INCLUSAO <  DATEADD(day, 1, @DATA_FIM)\n      AND (@EMP_CODIGO IS NULL OR v.VEN_EMPRESA = @EMP_CODIGO)\n    GROUP BY d.VDE_PRODUTO\n),\nacumulado AS (\n    SELECT\n        i.*,\n        100.0 * i.FATURAMENTO / NULLIF(SUM(i.FATURAMENTO) OVER (), 0) AS PERC,\n        100.0 * SUM(i.FATURAMENTO) OVER (ORDER BY i.FATURAMENTO DESC, i.PRO_CODIGO\n                                         ROWS UNBOUNDED PRECEDING)\n              / NULLIF(SUM(i.FATURAMENTO) OVER (), 0)                AS PERC_ACUM\n    FROM itens i\n)\nSELECT\n    ROW_NUMBER() OVER (ORDER BY a.FATURAMENTO DESC, a.PRO_CODIGO) AS POSICAO,\n    a.PRO_CODIGO,\n    p.PRO_DESCRICAO                                              AS PRODUTO,\n    c.CAT_DESCRICAO                                              AS CATEGORIA,\n    CAST(a.QUANTIDADE  AS decimal(18,2))                         AS QUANTIDADE,\n    a.QTDE_VENDAS,\n    CAST(a.FATURAMENTO AS decimal(18,2))                         AS FATURAMENTO,\n    CAST(a.CUSTO       AS decimal(18,2))                         AS CUSTO,\n    CAST(a.FATURAMENTO - a.CUSTO AS decimal(18,2))               AS MARGEM,\n    CAST(100.0 * (a.FATURAMENTO - a.CUSTO)\n         / NULLIF(a.FATURAMENTO, 0) AS decimal(9,2))             AS MARGEM_PERC,\n    CAST(a.PERC      AS decimal(9,2))                            AS PERC_FAT,\n    CAST(a.PERC_ACUM AS decimal(9,2))                            AS PERC_ACUM,\n    CASE WHEN a.PERC_ACUM - a.PERC < 80 THEN 'A'\n         WHEN a.PERC_ACUM - a.PERC < 95 THEN 'B'\n         ELSE 'C' END                                            AS CLASSE\nFROM acumulado a\nLEFT JOIN PRODUTO   p ON p.PRO_CODIGO = a.PRO_CODIGO\nLEFT JOIN CATEGORIA c ON c.CAT_CODIGO = p.PRO_CATEGORIA\nORDER BY POSICAO", params: &[Param { nome: "DTINI", tipo: "ftDate" }, Param { nome: "DTFIM", tipo: "ftDate" }, Param { nome: "EMP", tipo: "ftInteger" }], campos: &["POSICAO", "PRO_CODIGO", "PRODUTO", "CATEGORIA", "QUANTIDADE", "QTDE_VENDAS", "FATURAMENTO", "CUSTO", "MARGEM", "MARGEM_PERC", "PERC_FAT", "PERC_ACUM", "CLASSE"] },
+    Dataset { nome: "qryEmpresa", sql: "SELECT E.emp_razao, E.emp_cnpj, E.emp_logo, E.emp_codigo\nFROM\n    EMPRESA E\nWHERE\n    E.emp_codigo  = :EMP", params: &[Param { nome: "EMP", tipo: "ftInteger" }], campos: &["emp_razao", "emp_cnpj", "emp_logo", "emp_codigo"] },
+    Dataset { nome: "qryUsu", sql: "SELECT USU_NOME FROM USUARIO WHERE USU_CODIGO = :USUARIO                                                                                                                                 ", params: &[Param { nome: "USUARIO", tipo: "ftInteger" }], campos: &["USU_NOME"] },
+];
+
+pub const VARIAVEIS: &[(&str, &str)] = &[
+    ("Empresa", "'1 - GSI INDUSTRIAL DE ALIMENTOS LTDA'"),
+    ("Usuario", "'1 - SUPORTE'"),
+    ("RelNome", "'001581 '"),
+    ("EmpresaCodigo", "'1'"),
+    ("UsuarioCodigo", "'1'"),
+    ("RelCodigo", "'001581'"),
+    ("EmpresaCNPJ", "'48330609000155'"),
+    ("IsoCodigo", "0"),
+    ("IsoRevisao", "0"),
+    ("VisualizaCusto", "'1'"),
+];
+
+pub const SCRIPT: &str = "var lstPref: TStringList;\n\nprocedure DialogPage1OnShow(Sender: TfrxComponent);\nbegin\n  // adicionar código do relatório\n  lstPref.Text := CarregarPreferencias(<RelCodigo>);\n  dtIni.Date := StrToDateDef(lstPref.Values['dtIni'], StartOfTheMonth(Now));\n  dtFim.Date := StrToDateDef(lstPref.Values['dtFim'], EndOfTheMonth(Now));\nend;\n\nprocedure MasterData1OnBeforePrint(Sender: TfrxComponent);\nbegin\n  mmoZebra.Visible := (Frac(<Line>/2) = 0.5) and chkZebrado.Checked;\nend;\n\nprocedure BitBtn1OnClick(Sender: TfrxComponent);\nbegin\n  lstPref.Values['dtini'] := DateToStr(dtIni.Date);\n  lstPref.Values['dtfim'] := DateToStr(dtFim.Date);\n  SalvarPreferencias(lstPref.Text);\nend;\n\nprocedure frpt1OnStartReport(Sender: TfrxComponent);\nbegin\n  lstPref := TStringList.Create;\nend;\n\nprocedure frpt1OnStopReport(Sender: TfrxComponent);\nbegin\n  lstPref.Free;\nend;\n\nbegin\n\nend.";
