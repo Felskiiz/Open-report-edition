@@ -27,7 +27,7 @@ use winit::keyboard::{self, KeyLocation, PhysicalKey};
 use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use winit::window::{CursorIcon, Window, WindowId};
 
-use crate::{db, fr3, fr3_import, model, sql};
+use crate::{db, fr3, fr3_import, heranca, model, sql};
 
 const HOST: &str = "ofr.localhost";
 
@@ -39,6 +39,14 @@ if let Err(e) = event_loop.run_app(&mut app) {
 eprintln!("erro: {e}");
 std::process::exit(1);
 }
+// desmontar o Servo (threads, compositor, JS) e os destrutores do exit() levam segundos;
+// nada ali precisa ser salvo, então _exit encerra sem passar por eles
+#[cfg(unix)]
+unsafe {
+libc::_exit(0)
+}
+#[cfg(not(unix))]
+std::process::exit(0);
 }
 
 #[derive(Clone)]
@@ -78,12 +86,15 @@ db: db::Executor,
 prontos: Prontos,
 pendentes: RefCell<HashMap<u64, (Url, WebResourceLoad)>>,
 seq: Cell<u64>,
+// fechar a janela pergunta à página (alterações não salvas); a resposta liga isto
+sair: Cell<bool>,
 }
 
 type Prontos = Arc<Mutex<Vec<(u64, Result<Vec<u8>, String>)>>>;
 
 fn config_dir() -> PathBuf {
-let base = std::env::var_os("XDG_CONFIG_HOME")
+let base = std::env::var_os("APPDATA")
+.or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
 .map(PathBuf::from)
 .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
 .unwrap_or_else(|| PathBuf::from("."));
@@ -135,6 +146,7 @@ db: executor,
 prontos,
 pendentes: RefCell::default(),
 seq: Cell::new(0),
+sair: Cell::new(false),
 });
 let webview = WebViewBuilder::new(&estado.servo, estado.rc.clone())
 .url(Url::parse(&format!("http://{HOST}/")).unwrap())
@@ -146,18 +158,34 @@ webview.set_focused(true);
 *self = App::Rodando(estado);
 }
 
-fn user_event(&mut self, _: &ActiveEventLoop, _: ()) {
+fn user_event(&mut self, event_loop: &ActiveEventLoop, _: ()) {
 if let App::Rodando(e) = self {
 e.tick();
+if e.sair.get() {
+event_loop.exit();
+}
 }
 }
 
 fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
 let App::Rodando(e) = self else { return };
 e.tick();
+if e.sair.get() {
+return event_loop.exit();
+}
 let Some(wv) = e.webview.borrow().clone() else { return };
 match event {
-WindowEvent::CloseRequested => event_loop.exit(),
+WindowEvent::CloseRequested => {
+let e = e.clone();
+wv.evaluate_javascript("window.__ofrFechar ? __ofrFechar() : true", move |r| {
+if !matches!(r, Ok(servo::JSValue::Boolean(false))) {
+// saída confirmada: o rascunho não salvo foi descartado de propósito
+let _ = std::fs::remove_file(config_dir().join("rascunho.json"));
+e.sair.set(true);
+e.window.request_redraw();
+}
+});
+}
 WindowEvent::RedrawRequested => {
 wv.paint();
 e.rc.present();
@@ -277,7 +305,7 @@ jobs.borrow_mut().push(Job { url, load, body: Some(body) });
 });
 return;
 };
-if url.path() == "/api/query" {
+if matches!(url.path(), "/api/query" | "/api/tables") {
 let id = self.seq.get() + 1;
 self.seq.set(id);
 self.pendentes.borrow_mut().insert(id, (url, load));
@@ -320,7 +348,10 @@ include_str!("../web/index.html")
 "/desktop.js" => ("text/javascript; charset=utf-8", include_str!("../web/desktop.js").into()),
 "/rolagem.js" => ("text/javascript; charset=utf-8", include_str!("../web/rolagem.js").into()),
 "/pascal.js" => ("text/javascript; charset=utf-8", include_str!("../web/pascal.js").into()),
+"/objetos.js" => ("text/javascript; charset=utf-8", include_str!("../web/objetos.js").into()),
+"/exportar.js" => ("text/javascript; charset=utf-8", include_str!("../web/exportar.js").into()),
 "/style.css" => ("text/css; charset=utf-8", include_str!("../web/style.css").into()),
+"/fonts/SpaceGrotesk.woff2" => ("font/woff2", include_bytes!("../web/fonts/SpaceGrotesk.woff2").to_vec()),
 // extras que não vão pro repositório: <config>/open-fast-report/local/
 p if p.starts_with("/local/") => {
 let rel = &p[7..];
@@ -361,6 +392,102 @@ return Ok((TEXT, b"cancelado".to_vec()));
 };
 std::fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
 Ok((TEXT, b"ok".to_vec()))
+}
+// .fr3 (ou .json antigo) -> {caminho, relatorio}; sem caminho, diálogo nativo; cancelado -> null
+"/api/abrir" => {
+let path = match query(url, "caminho").filter(|c| !c.is_empty()) {
+Some(c) => PathBuf::from(c),
+None => match rfd::FileDialog::new().add_filter("FastReport (.fr3)", &["fr3", "FR3", "json"]).pick_file() {
+Some(p) => p,
+None => return Ok((JSON, b"null".to_vec())),
+},
+};
+let erro = |e: String| format!("{}: {e}", path.display());
+let raw = std::fs::read(&path).map_err(|e| erro(e.to_string()))?;
+let json = path.extension().is_some_and(|x| x.eq_ignore_ascii_case("json"));
+let mut avisos = vec![];
+let rel = if json {
+serde_json::from_slice::<serde_json::Value>(&raw).map_err(|e| erro(e.to_string()))?
+} else {
+let dir = path.parent().unwrap_or(std::path::Path::new("."));
+let (r, av) = heranca::abre(&fr3_import::decode_bytes(&raw), dir).map_err(erro)?;
+if r.parent.is_some() {
+avisos = av;
+}
+serde_json::to_value(r).map_err(|e| e.to_string())?
+};
+let out = serde_json::json!({ "caminho": path.to_string_lossy(), "json": json, "relatorio": rel, "avisos": avisos });
+Ok((JSON, out.to_string().into_bytes()))
+}
+// relatório -> .fr3 no caminho dado; sem caminho, "Salvar como"; devolve o caminho ou null
+"/api/salvar" => {
+let r: model::Report = serde_json::from_str(body).map_err(|e| e.to_string())?;
+let path = match query(url, "caminho").filter(|c| !c.is_empty()) {
+Some(c) => PathBuf::from(c),
+None => {
+let nome = query(url, "nome").unwrap_or_else(|| "relatorio".into());
+let d = rfd::FileDialog::new().add_filter("FastReport (.fr3)", &["fr3"]).set_file_name(format!("{nome}.fr3"));
+match d.save_file() {
+Some(p) if p.extension().is_none() => p.with_extension("fr3"),
+Some(p) => p,
+None => return Ok((JSON, b"null".to_vec())),
+}
+}
+};
+std::fs::write(&path, heranca::grava(&r, &path)).map_err(|e| format!("{}: {e}", path.display()))?;
+Ok((JSON, serde_json::to_vec(&path.to_string_lossy()).unwrap()))
+}
+// arquivo exportado da prévia (corpo em base64) -> "Salvar como" nativo; devolve o caminho ou null
+"/api/salvar-arquivo" => {
+let bytes = base64::engine::general_purpose::STANDARD.decode(body).map_err(|e| e.to_string())?;
+let ext: String = query(url, "ext").unwrap_or_else(|| "pdf".into()).chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+let nome = query(url, "nome").unwrap_or_else(|| "relatorio".into());
+let d = rfd::FileDialog::new().add_filter(ext.to_uppercase(), &[ext.as_str()]).set_file_name(format!("{nome}.{ext}"));
+let path = match d.save_file() {
+Some(p) if p.extension().is_none() => p.with_extension(&ext),
+Some(p) => p,
+None => return Ok((JSON, b"null".to_vec())),
+};
+std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+Ok((JSON, serde_json::to_vec(&path.to_string_lossy()).unwrap()))
+}
+// PDF da prévia (base64) -> arquivo temporário aberto no visualizador do sistema, onde o usuário imprime
+"/api/imprimir" => {
+let bytes = base64::engine::general_purpose::STANDARD.decode(body).map_err(|e| e.to_string())?;
+let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+let path = std::env::temp_dir().join(format!("open-fast-report-{}-{ms}.pdf", std::process::id()));
+std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+let mut cmd = if cfg!(windows) {
+let mut c = std::process::Command::new("cmd");
+c.args(["/c", "start", ""]);
+c
+} else if cfg!(target_os = "macos") {
+std::process::Command::new("open")
+} else {
+std::process::Command::new("xdg-open")
+};
+let mut filho = cmd.arg(&path).spawn().map_err(|e| format!("não abriu o visualizador: {e}"))?;
+std::thread::spawn(move || {
+let _ = filho.wait();
+});
+Ok((JSON, b"true".to_vec()))
+}
+// rascunho do trabalho não salvo, recuperado na abertura seguinte
+"/api/rascunho" => {
+let f = config_dir().join("rascunho.json");
+match query(url, "op").as_deref() {
+Some("gravar") => std::fs::write(&f, body).map_err(|e| format!("{}: {e}", f.display()))?,
+Some("apagar") => {
+let _ = std::fs::remove_file(&f);
+}
+_ => return Ok((JSON, std::fs::read(&f).unwrap_or_else(|_| b"null".to_vec()))),
+}
+Ok((TEXT, b"ok".to_vec()))
+}
+// arquivo passado na linha de comando (duplo clique num .fr3)
+"/api/argumento" => {
+let a = std::env::args().nth(1).map(|a| std::path::absolute(&a).map_or(a, |p| p.to_string_lossy().into_owned()));
+Ok((JSON, serde_json::to_vec(&a).unwrap()))
 }
 _ => Err("não encontrado".into()),
 }

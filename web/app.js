@@ -28,11 +28,12 @@ const OBJ_KINDS = ['Memo', 'SysMemo', 'Line', 'Shape', 'Picture', 'CheckBox', 'B
 const OBJ_KINDS_ALL = OBJ_KINDS.concat('Raw');
 const RAW_BAND = '@raw';
 const MEMO_KINDS = ['Memo', 'SysMemo'];
-const OBJ_LABEL = { Memo: 'Texto', Line: 'Linha', Shape: 'Forma', Picture: 'Imagem', CheckBox: 'Caixa de seleção', Barcode: 'Código de barras', SysMemo: 'Texto do sistema', Gradient: 'Gradiente', Rich: 'Texto rico', SubReport: 'Subreport', CrossTab: 'Tabela cruzada', Raw: 'Componente' };
+const OBJ_LABEL = { Memo: 'Texto', Line: 'Linha', Shape: 'Forma', Picture: 'Imagem', CheckBox: 'Caixa de seleção', Barcode: 'Código de barras', SysMemo: 'Texto do sistema', Gradient: 'Gradiente', Rich: 'Texto rico', SubReport: 'Sub-relatório', CrossTab: 'Tabela cruzada', Raw: 'Componente' };
 const OBJ_SIZE = { Memo: [120, 18.89765], Line: [120, 0], Shape: [120, 40], Picture: [100, 100], CheckBox: [16, 16], Barcode: [160, 60], SysMemo: [120, 18.89765], Gradient: [120, 40], Rich: [160, 60], SubReport: [160, 40], CrossTab: [240, 80], Raw: [100, 40] };
 const CONNECTIONS = [['Fd', 'FireDAC'], ['Ado', 'ADO'], ['Ibx', 'IBX'], ['Dbx', 'DBX'], ['Fib', 'FIB']];
 const PARAM_TYPES = ['ftString', 'ftInteger', 'ftFloat', 'ftDate', 'ftDateTime', 'ftBoolean', 'ftCurrency'];
 const WHERE_OPS = ['=', '<>', '>', '<', '>=', '<=', 'LIKE', 'IN'];
+const JOIN_TYPES = ['INNER', 'LEFT', 'RIGHT', 'FULL'];
 const ALIGNS = [['Left', 'Esquerda'], ['Center', 'Centro'], ['Right', 'Direita'], ['Justify', 'Justificado']];
 const VALIGNS = [['Top', 'Topo'], ['Center', 'Meio'], ['Bottom', 'Base']];
 const BORDER_STYLES = [['Solid', 'Sólida'], ['Dash', 'Tracejada'], ['Dot', 'Pontilhada'], ['DashDot', 'Traço-ponto'], ['DashDotDot', 'Traço-ponto-ponto'], ['Double', 'Dupla']];
@@ -46,7 +47,12 @@ const PAPERS = [['A4', 210, 297], ['A3', 297, 420], ['A5', 148, 210], ['Letter',
 const EVENT_NAMES = ['OnBeforePrint', 'OnAfterPrint', 'OnAfterData', 'OnPreviewClick', 'OnPreviewDblClick', 'OnMouseEnter', 'OnMouseLeave', 'OnMouseDown', 'OnMouseUp'];
 const CONTROL_KINDS = ['Button', 'Label', 'Edit', 'CheckBox', 'ComboBox', 'DateEdit', 'GroupBox', 'BitBtn'];
 const CONTROL_KINDS_ALL = CONTROL_KINDS.concat('Custom');
-const CAPTION_KINDS = ['Button', 'Label', 'CheckBox', 'GroupBox', 'BitBtn', 'Custom'];
+const CAPTION_KINDS = ['Button', 'Label', 'CheckBox', 'GroupBox', 'BitBtn', 'Custom', 'RadioButton', 'SpeedButton', 'Panel', 'TabSheet'];
+// Custom pela classe Tfrx*Control: vira o tipo de comportamento (na cópia de execução e no desenho)
+const CTL_TYPES = [[/memo/i, 'Memo'], [/radiobutton/i, 'RadioButton'], [/checklistbox/i, 'CheckListBox'], [/listbox/i, 'ListBox'], [/tabsheet/i, 'TabSheet'], [/pagecontrol/i, 'PageControl'], [/panel/i, 'Panel'], [/image/i, 'Image'], [/bevel/i, 'Bevel'], [/speedbutton/i, 'SpeedButton'], [/maskedit/i, 'MaskEdit'], [/timeedit/i, 'TimeEdit'], [/dblookup/i, 'DBLookup']];
+const ctlType = c => { const x = c.kind === 'Custom' && CTL_TYPES.find(y => y[0].test(c.class || '')); return x ? x[1] : null; };
+const CONTAINERS = ['GroupBox', 'Panel'];
+const isBox = c => CONTAINERS.includes(c.kind) || ctlType(c) === 'Panel';
 const CONTROL_LABEL = { Button: 'Botão', Label: 'Rótulo', Edit: 'Campo de texto', CheckBox: 'Caixa de seleção', ComboBox: 'Lista suspensa', DateEdit: 'Data', GroupBox: 'Moldura', BitBtn: 'Botão com glifo', Custom: 'Componente' };
 const CONTROL_SIZE = { Button: [75, 25], Label: [83, 13], Edit: [121, 21], CheckBox: [97, 17], ComboBox: [145, 21], DateEdit: [145, 21], GroupBox: [185, 105], BitBtn: [75, 25], Custom: [120, 60] };
 // paleta da página de diálogo, com tamanho e atributos que o FastReport 6.7 (Omni) grava ao soltar cada controle; valor null = nome do controle
@@ -76,11 +82,12 @@ const CONTROL_PALETTE = [
 const PALETTE_LABEL = { Memo: 'Memo', RadioButton: 'Botão de opção', ListBox: 'Lista', Panel: 'Painel', PageControl: 'Abas', Image: 'Imagem', Bevel: 'Chanfro', SpeedButton: 'Botão rápido', MaskEdit: 'Campo com máscara', CheckListBox: 'Lista de marcação', DBLookupComboBox: 'Lista do banco' };
 const paletteLabel = id => CONTROL_LABEL[id] || PALETTE_LABEL[id];
 // rótulo do controle na interface: Custom com classe da paleta leva o nome dela
+const ctlClsLabel = c => { const d = CONTROL_PALETTE.find(x => x.cls === c.class); return d ? paletteLabel(d.id) : (c.class || 'Custom').replace(/Control$/, ''); };
 const ctlLabel = c => { const d = c.kind === 'Custom' && CONTROL_PALETTE.find(x => x.cls === c.class); return d ? paletteLabel(d.id) : CONTROL_LABEL[c.kind]; };
 const CONTROL_EVENTS = ['OnClick', 'OnDblClick', 'OnChange', 'OnEnter', 'OnExit', 'OnKeyDown', 'OnKeyPress', 'OnKeyUp', 'OnMouseDown', 'OnMouseMove', 'OnMouseUp'];
 const DIALOG_EVENTS = ['OnShow', 'OnHide', 'OnActivate', 'OnDeactivate', 'OnClick', 'OnDblClick', 'OnKeyDown', 'OnKeyPress', 'OnKeyUp', 'OnMouseDown', 'OnMouseMove', 'OnMouseUp', 'OnResize'];
 const DEFAULT_SCRIPT = 'begin\n\nend.';
-const PNG_RE = /^data:image\/png;base64,/;
+const PNG_RE = /^data:image\/(png|jpeg|gif|bmp);base64,/;
 const FORMAT_KINDS = ['Numeric', 'DateTime', 'Boolean', 'Text'];
 const BAR_TYPES = ['bcCode_2_5_interleaved', 'bcCode_2_5_industrial', 'bcCode_2_5_matrix', 'bcCode39', 'bcCode39Extended', 'bcCode128A', 'bcCode128B', 'bcCode128C', 'bcCode93', 'bcCode93Extended', 'bcCodeMSI', 'bcCodePostNet', 'bcCodeCodabar', 'bcCodeEAN8', 'bcCodeEAN13', 'bcCodeUPC_A', 'bcCodeUPC_E0', 'bcCodeUPC_E1'];
 // presets de formato: [grupo, rótulo, kind, formatStr em Delphi/FR3]. Origem: FastReport.Base/Format/{Number,Currency,Percent,Date,Time,Boolean}Format.cs (MIT).
@@ -165,6 +172,25 @@ const ORIENTATIONS = ['Portrait', 'Landscape'];
 const ZOOMS = [0.5, 0.75, 1, 1.5, 2];
 
 const snap = v => Math.round(v / GRID) * GRID;
+// linhas-guia da página: extra HGuides.Text / VGuides.Text, um valor por linha (px, como no FR3)
+const GUIDE_TOL = 4;
+const guideKey = ax => ax + 'Guides.Text';
+function guidesOf(p, ax) {
+  const e = ((p && p.extra) || []).find(x => x[0] === guideKey(ax));
+  return e ? e[1].split(/[\r\n]+/).map(Number).filter((v, i, a) => e[1].trim() !== '' && isFinite(v) && v >= 0 && a.indexOf(v) === i).sort((a, b) => a - b) : [];
+}
+function setGuides(p, ax, list) {
+  const k = guideKey(ax);
+  p.extra = (p.extra || []).filter(x => x[0] !== k);
+  if (list.length) p.extra.push([k, list.map(round5).join('\n')]);
+  if (!p.extra.length) delete p.extra;
+}
+// encosta v (início) ou v+w (fim) na guia mais próxima dentro da tolerância; senão, a grade. off = origem da banda
+function snapGuide(v, w, gs, off) {
+  let best = null;
+  gs.forEach(g => [0, w].forEach(d => { const dist = Math.abs(v + d - (g - off)); if (dist <= GUIDE_TOL && (!best || dist < best.dist)) best = { dist, v: g - off - d }; }));
+  return best ? best.v : snap(v);
+}
 const round5 = v => Math.round(v * 1e5) / 1e5;
 const contentWidth = p => (p.paperWidth - p.margins.left - p.margins.right) * PX_PER_MM;
 const contentHeight = p => (p.paperHeight - p.margins.top - p.margins.bottom) * PX_PER_MM;
@@ -509,12 +535,50 @@ function sqlValue(v) {
   return "'" + t.replace(/'/g, "''") + "'";
 }
 
-// spec: { table, fields: [], where: [{field, op, value}], order: [{field, dir}] } -> SELECT
+// identificador simples fica como está; o resto (espaço, acento, hífen) vai entre aspas duplas
+function sqlIdent(n) {
+const s = String(n);
+return /^[A-Za-z_][A-Za-z0-9_$]*$/.test(s) ? s : '"' + s.replace(/"/g, '""') + '"';
+}
+
+// estado do diálogo { tables: [{name, join}], fields: [{t, f, raw?}], where, order } -> spec do buildSql;
+// com mais de uma tabela o campo leva o nome da tabela, e nome repetido ganha apelido T_F
+function qbSpec(st) {
+const multi = st.tables.length > 1;
+const dup = x => st.fields.filter(y => !y.raw && y.f === x.f).length > 1;
+return {
+tables: st.tables,
+fields: st.fields.map(x => {
+if (x.raw) return x.f;
+const e = multi ? x.t + '.' + sqlIdent(x.f) : sqlIdent(x.f);
+return dup(x) ? { expr: e, alias: (x.t + '_' + x.f).replace(/\W+/g, '_') } : e;
+}),
+where: st.where,
+order: st.order,
+};
+}
+
+// tira a tabela i do estado com tudo que a cita (campos, junções, condições, ordenação)
+function qbRemoveTable(st, i) {
+const name = st.tables[i].name, pre = name + '.';
+st.tables.splice(i, 1);
+st.fields = st.fields.filter(x => x.t !== name);
+st.tables.forEach(x => { if (x.join) ['left', 'right'].forEach(k => { if (String(x.join[k]).startsWith(pre)) x.join[k] = ''; }); });
+st.where = st.where.filter(w => !String(w.field).startsWith(pre));
+st.order = st.order.filter(o => !String(o.field).startsWith(pre));
+}
+
+// spec: { tables: [nome | {name, join: {type, left, right}}] (ou table: nome), fields: [expr | {expr, alias}],
+// where: [{field, op, value}], order: [{field, dir}] } -> SELECT; a 1ª tabela é o FROM, as outras entram por JOIN
 function buildSql(spec) {
   const sp = spec || {};
-  const table = String(sp.table || '').trim();
-  if (!table) return '';
-  const fields = (sp.fields || []).map(f => String(f).trim()).filter(Boolean);
+  const tabs = (Array.isArray(sp.tables) ? sp.tables : [sp.table]).map(x => (x && typeof x === 'object' ? x : { name: x })).filter(x => String(x.name || '').trim());
+  if (!tabs.length) return '';
+  const fields = (sp.fields || []).map(f => {
+    if (!f || typeof f !== 'object') return String(f == null ? '' : f).trim();
+    const e = String(f.expr || '').trim();
+    return e && f.alias ? e + ' AS ' + f.alias : e;
+  }).filter(Boolean);
   const where = (sp.where || []).filter(w => w && String(w.field || '').trim()).map(w => {
     const op = WHERE_OPS.includes(w.op) ? w.op : '=';
     const val = op === 'IN'
@@ -523,7 +587,11 @@ function buildSql(spec) {
     return String(w.field).trim() + ' ' + op + ' ' + val;
   });
   const order = (sp.order || []).filter(o => o && String(o.field || '').trim()).map(o => String(o.field).trim() + (o.dir === 'DESC' ? ' DESC' : ' ASC'));
-  let q = 'SELECT ' + (fields.length ? fields.join(', ') : '*') + '\nFROM ' + table;
+  let q = 'SELECT ' + (fields.length ? fields.join(', ') : '*') + '\nFROM ' + String(tabs[0].name).trim();
+  tabs.slice(1).forEach(x => {
+    const j = x.join || {}, a = String(j.left || '').trim(), b = String(j.right || '').trim(), name = String(x.name).trim();
+    q += a && b ? '\n' + (JOIN_TYPES.includes(j.type) ? j.type : 'INNER') + ' JOIN ' + name + ' ON ' + a + ' = ' + b : '\nCROSS JOIN ' + name;
+  });
   if (where.length) q += '\nWHERE ' + where.join('\n  AND ');
   if (order.length) q += '\nORDER BY ' + order.join(', ');
   return q;
@@ -857,7 +925,13 @@ function makeControl(r, id, left, top) {
     extra: d.extra.map(([k, v]) => [k, v == null ? name : v]),
   };
   if (d.cls) c.class = d.cls;
+  if (id === 'PageControl') c.children = [newSheet(r, c.width - 4, c.height - 26)];
   return c;
+}
+// aba do PageControl: TfrxTabSheetControl, com a área útil do PageControl
+function newSheet(r, w, h) {
+  const name = uniqueName(r, 'TabSheet');
+  return { name, kind: 'Custom', class: 'TfrxTabSheetControl', left: 0, top: 0, width: w, height: h, caption: name, text: '', modalResult: 0, items: [], checked: false, events: {}, extra: [] };
 }
 
 // posição dentro do formulário, na grade
@@ -1232,6 +1306,24 @@ function connOf(r, d) {
   return c ? { kind: c.kind, databaseName: c.databaseName, params: c.params } : null;
 }
 
+// assistente de conexão: tipo/servidor/porta/banco/usuário/senha -> campos de connection do modelo
+const DB_TYPES = [['mssql', 'SQL Server', '1433'], ['pg', 'PostgreSQL', '5432'], ['fb', 'Firebird', '3050']];
+function buildConn(s) {
+  const q = v => (/[;"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+  const host = s.host.trim(), port = String(s.port).trim(), db = s.database.trim();
+  if (s.type === 'fb') {
+    return { kind: 'Ibx', databaseName: (host ? host + (port ? '/' + port : '') + ':' : '') + db, params: [s.user && 'user_name=' + s.user, s.password && 'password=' + s.password].filter(Boolean) };
+  }
+  const prov = s.type === 'pg' ? 'PostgreSQL OLE DB Provider' : 'SQLOLEDB.1';
+  const ds = s.type === 'pg' ? host : host + (port ? ',' + port : '');
+  const parts = ['Provider=' + prov, 'Data Source=' + ds];
+  if (s.type === 'pg' && port) parts.push('Port=' + port);
+  if (db) parts.push('Initial Catalog=' + db);
+  if (s.user) parts.push('User ID=' + q(s.user));
+  if (s.password) parts.push('Password=' + q(s.password));
+  return { kind: 'Ado', databaseName: parts.join(';'), params: [] };
+}
+
 async function queryDb(r, d, params, limit) {
   const conn = connOf(r, d);
   if (!conn) throw new Error(t('data.escolhaConexao'));
@@ -1247,6 +1339,27 @@ async function queryDb(r, d, params, limit) {
   if (!out || !Array.isArray(out.rows)) throw new Error(t('data.semBackend'));
   out.fields = Array.isArray(out.fields) ? out.fields.map(String) : [];
   return out;
+}
+
+// tabelas e campos do banco da conexão do dataset: [{schema, name, fields}]; em cache por conexão
+const tablesCache = new Map();
+async function queryTables(r, d, force) {
+const conn = connOf(r, d);
+if (!conn) throw new Error(t('data.escolhaConexao'));
+const key = JSON.stringify(conn);
+if (!force && tablesCache.has(key)) return tablesCache.get(key);
+let res, text;
+try {
+res = await fetch('/api/tables', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conn, tables: true }) });
+text = await res.text();
+} catch (err) { throw new Error(t('data.semBackend')); }
+if (res.status === 404) throw new Error(t('data.semBackend'));
+if (!res.ok) throw new Error(text || 'HTTP ' + res.status);
+let out;
+try { out = JSON.parse(text); } catch (err) { throw new Error(t('data.semBackend')); }
+if (!out || !Array.isArray(out.tables)) throw new Error(t('data.semBackend'));
+tablesCache.set(key, out.tables);
+return out.tables;
 }
 
 // mestre do dataset pelos params `<Mestre."campo">` (o primeiro) e os params ligados a ele
@@ -1369,7 +1482,9 @@ function evalToken(tok, ctx, st) {
   if (m) return aggregate(m[1].toUpperCase(), m[2].trim(), ctx, st);
   if (st.rt) {
     const v = st.rt.getVar(t);
-    return v !== undefined ? v : st.rt.expr(t);
+    if (v !== undefined) return v;
+    const g = st.rt.getValue ? st.rt.getValue(t) : undefined;
+    return g !== undefined ? g : st.rt.expr(t);
   }
   const v = st.report.variables.find(x => x.name === t);
   if (!v) return undefined;
@@ -1394,6 +1509,25 @@ function evalCond(cond, ctx, st) {
   return m ? fieldValue(ctx, st.report, m[1], m[2]) : evalText(cond || '', ctx, st);
 }
 
+// altura do texto de um memo, em px (canvas no navegador; estimativa por caractere no node)
+let measureCtx = null;
+function textHeight(o, text) {
+  const f = o.font, px = f.size * 96 / 72, lh = px * 1.15 + (o.lineSpacing || 0);
+  if (!measureCtx && typeof document !== 'undefined') measureCtx = document.createElement('canvas').getContext('2d');
+  if (measureCtx) measureCtx.font = (f.italic ? 'italic ' : '') + (f.bold ? '700 ' : '') + px + 'px "' + f.name + '", sans-serif';
+  const w = s => (measureCtx ? measureCtx.measureText(s).width : s.length * px * 0.5);
+  const max = Math.max(1, o.width - 2);
+  let n = 0;
+  String(text).split(/\r?\n/).forEach(p => {
+    let line = '';
+    if (o.wordWrap) p.split(/(\s+)/).forEach(wd => { const s = line + wd; if (line.trim() && w(s.trimEnd()) > max) { n++; line = wd.trimStart(); } else line = s; });
+    n++;
+  });
+  return n * lh + 2;
+}
+const truthy = v => !(v === false || v === 0 || v == null || v === '' || String(v).toLowerCase() === 'false');
+const pasLit = v => (typeof v === 'number' ? String(v) : typeof v === 'boolean' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'");
+
 const FLOW_KINDS = ['Header', 'GroupHeader', 'MasterData', 'DetailHeader', 'DetailData', 'DetailFooter', 'GroupFooter', 'Footer'];
 
 // executa a página `pageIndex` com os `sample` dos datasets -> [página], cada página = [{left, top, width, height, text, kind, band, obj}] em px (origem no canto do papel)
@@ -1402,17 +1536,28 @@ function runReport(report, pageIndex, opts) {
   opts = opts || {};
   const pd = report.pages[pageIndex || 0];
   if (!pd || pd.kind === 'Dialog') return [];
-  const rt = opts.rt || null, base = opts.base || 0;
+  const rt = opts.rt || null, base = opts.base || 0, sub = !!opts.sub, depth = opts.depth || 0;
   const st = { report, now: opts.now || new Date(), page: 0, stop: false, rt };
-  const H = pd.paperHeight * PX_PER_MM, ml = pd.margins.left * PX_PER_MM, mt = pd.margins.top * PX_PER_MM, mb = pd.margins.bottom * PX_PER_MM;
+  // subrelatório: uma faixa contínua, sem margens nem bandas de página
+  const H = sub ? 1e7 : pd.paperHeight * PX_PER_MM, ml = sub ? 0 : pd.margins.left * PX_PER_MM, mt = sub ? 0 : pd.margins.top * PX_PER_MM, mb = sub ? 0 : pd.margins.bottom * PX_PER_MM;
+  const innerW = (pd.paperWidth - pd.margins.left - pd.margins.right) * PX_PER_MM;
   const halt = () => st.stop || !!(rt && rt.stopped);
   // a estrutura usa todas as bandas; a visibilidade vale na hora de imprimir, depois do OnBeforePrint
-  const one = k => pd.bands.find(b => b.kind === k);
+  const one = k => (sub && ['PageHeader', 'PageFooter', 'ColumnHeader', 'ColumnFooter', 'Overlay'].includes(k) ? null : pd.bands.find(b => b.kind === k));
   const childOf = b => (b.child ? pd.bands.find(x => x.kind === 'Child' && x.name === b.child) : null);
-  const title = one('ReportTitle'), ph = one('PageHeader'), pf = one('PageFooter'), sum = one('ReportSummary');
-  const fh = pf && pf.visible ? pf.height : 0, limit = H - mb - fh;
-  const pages = [], reprint = [];
-  let items = null, y = 0, used = false, last = { cur: {}, scope: {}, master: null, line: null };
+  const title = one('ReportTitle'), ph = one('PageHeader'), pf = one('PageFooter'), sum = one('ReportSummary'), chd = one('ColumnHeader'), cft = one('ColumnFooter'), ov = one('Overlay');
+  const pfh = pf && pf.visible ? pf.height : 0, fh = pfh + (cft && cft.visible ? cft.height : 0), limit = H - mb - fh;
+  // colunas da página: o fluxo enche uma coluna e passa à seguinte antes de virar a página
+  const ncol = !sub && pd.columns > 1 ? pd.columns : 1, colW = pd.columnWidth > 0 ? pd.columnWidth * PX_PER_MM : innerW / ncol;
+  const pages = [], reprint = [], outline = [], seen = new Map(), lvl = new Map();
+  let items = null, y = 0, used = false, last = { cur: {}, scope: {}, master: null, line: null }, col = 0, colTop = 0, bcol = null;
+  // expressão FR (filtro, destaque, OutlineText); `value` entra no lugar de Value
+  const calc = (e, ctx, value) => {
+    const src = value === undefined ? e : e.replace(/\bValue\b/gi, pasLit(value));
+    if (rt) { rt.ctx = ctx; const v = rt.expr(src); if (v !== undefined) return v; }
+    return evalCond(src, ctx, st);
+  };
+  const isFirst = () => pages.length === 1;
   // eventos e conteúdo de uma banda -> { b, h, out } ou null se não imprime; texto e geometria dos objetos voltam ao original depois (como o FR)
   const prep = (b, ctx) => {
     const h0 = b.height;
@@ -1422,20 +1567,56 @@ function runReport(report, pageIndex, opts) {
       const save = rt && { text: o.text, left: o.left, top: o.top, width: o.width, height: o.height };
       if (rt) { rt.ctx = ctx; rt.fire(o, 'OnBeforePrint'); }
       if (o.visible) {
-        let text = '';
+        let text = '', obj = rt ? JSON.parse(JSON.stringify(o)) : o;
         if (o.kind === 'Memo' || o.kind === 'SysMemo' || o.kind === 'Barcode') {
           text = evalText(o.text, ctx, st, o.format);
           if (o.hideZeros && /^\s*0([.,]0+)?\s*$/.test(text)) text = '';
+          if (o.suppressRepeated) { const k = seen.get(o); seen.set(o, text); if (k === text) text = ''; }
+          const hl = o.highlight;
+          if (hl && hl.condition && String(hl.condition).trim()) {
+            const raw = /^\s*\[([^\[\]]+)\]\s*$/.exec(o.text), v = raw ? evalToken(raw[1], ctx, st) : text;
+            if (truthy(calc(hl.condition, ctx, v === undefined ? text : v))) {
+              obj = JSON.parse(JSON.stringify(o));
+              obj.font.color = hl.fontColor;
+              if (hl.bold) obj.font.bold = true;
+              if (hl.fill) obj.fill = hl.fill;
+            }
+          }
           if (rt) rt.fire(o, 'OnAfterData');
         }
-        out.push({ left: ml + o.left, top: o.top, width: o.width, height: o.height, text, kind: o.kind, band: b.kind, obj: rt ? JSON.parse(JSON.stringify(o)) : o });
+        const it = { left: ml + o.left, top: o.top, width: o.width, height: o.height, text, kind: o.kind, band: b.kind, obj };
+        const y0 = o.top, h0o = o.height;
+        if (b.stretch && o.stretch && MEMO_KINDS.includes(o.kind)) it.height = Math.max(o.height, textHeight(o, text));
+        if (o.kind === 'CrossTab' && o.dataset) it.rows = sampleRows(report, o.dataset);
+        // subrelatório: a página citada roda inteira dentro da área do objeto
+        let inner = null;
+        if (o.kind === 'SubReport' && o.page && depth < 4) {
+          const si = report.pages.findIndex(p => p.name === o.page && p.kind !== 'Dialog');
+          if (si >= 0 && report.pages[si] !== pd) {
+            const eng = rt && rt.eng;
+            inner = runReport(report, si, { rt, now: st.now, sub: true, depth: depth + 1, keepTotal: true })[0] || [];
+            if (rt) rt.eng = eng;
+            inner.forEach(x => { x.left += it.left; x.top += o.top; });
+            it.height = Math.max(o.height, inner.reduce((a, x) => Math.max(a, x.top + x.height), 0) - o.top);
+          }
+        }
+        out.push({ it, y0, h0: h0o, shift: xval(o, 'ShiftMode'), inner });
       }
       if (rt) { rt.fire(o, 'OnAfterPrint'); Object.assign(o, save); }
     });
+    // ShiftMode: o que está abaixo de um objeto que cresceu desce junto
+    const grow = out.filter(x => x.it.height > x.h0 + 0.5);
+    if (grow.length) out.forEach(x => {
+      if (grow.includes(x) || /dontshift/i.test(x.shift || '')) return;
+      x.it.top += grow.reduce((a, g) => (x.y0 >= g.y0 + g.h0 - 0.5 && x.it.left < g.it.left + g.it.width && x.it.left + x.it.width > g.it.left ? Math.max(a, g.it.height - g.h0) : a), 0);
+    });
+    const res = [];
+    out.forEach(x => { res.push(x.it); if (x.inner) x.inner.forEach(s => { s.top += x.it.top - x.y0; res.push(s); }); });
+    if (b.stretch || out.some(x => x.inner)) b.height = Math.max(b.height, ...res.map(it => it.top + it.height));
     if (rt) rt.fire(b, 'OnAfterCalcHeight');
     const h = b.height;
     b.height = h0;
-    return b.visible && out.length ? { b, h, out } : null;
+    return b.visible && res.length ? { b, h, out: res } : null;
   };
   const chainPrep = (b, ctx) => {
     const out = [], first = prep(b, ctx);
@@ -1444,44 +1625,109 @@ function runReport(report, pageIndex, opts) {
     for (let c = childOf(b); c && out.length < 10 && !out.some(x => x.b === c); c = childOf(c)) { const x = prep(c, ctx); if (x) out.push(x); }
     return out;
   };
-  // põe as bandas preparadas em `at` (ou em y, avançando)
-  const lay = (ps, at) => {
+  // põe as bandas preparadas em `at` (ou em y, avançando), deslocadas `dx` na horizontal
+  const lay = (ps, at, dx) => {
     let yy = at == null ? y : at;
-    ps.forEach(p => { p.out.forEach(it => { it.top += yy; items.push(it); }); yy += p.h; });
+    ps.forEach(p => { p.out.forEach(it => { it.top += yy; if (dx) it.left += dx; items.push(it); }); yy += p.h; });
     if (at == null) y = yy;
     if (rt) ps.forEach(p => rt.fire(p.b, 'OnAfterPrint'));
   };
-  const place = (b, ctx) => lay(chainPrep(b, ctx));
-  const closePage = () => { if (pf) lay(chainPrep(pf, last), H - mb - fh); };
+  const place = (b, ctx, dx) => lay(chainPrep(b, ctx), null, dx);
+  const closePage = fin => {
+    if (cft) for (let c = 0; c < ncol; c++) lay(chainPrep(cft, last), H - mb - fh, c * colW);
+    if (pf && !(isFirst() && !pf.printOnFirstPage) && !(fin && !pf.printOnLastPage)) lay(chainPrep(pf, last), H - mb - pfh);
+    // Overlay: em toda página; por baixo do resto, salvo PrintOnTop
+    if (ov) { const at = items.length; lay(chainPrep(ov, last), mt); if (!xbool(ov, 'PrintOnTop', false)) items.unshift(...items.splice(at)); }
+  };
+  const colStart = () => {
+    if (chd) place(chd, last, col * colW);
+    reprint.forEach(x => place(x.band, x.ctx, col * colW));
+  };
   const startPage = () => {
     if (pages.length >= MAX_PAGES) { st.stop = true; return; }
     items = [];
     pages.push(items);
     st.page = base + pages.length;
     y = mt;
-    const head = () => { if (ph) place(ph, last); };
+    col = 0;
+    bcol = null;
+    seen.clear();
+    const head = () => { if (ph && !(isFirst() && !ph.printOnFirstPage)) place(ph, last); };
     const ttl = () => { if (st.page === 1 && title) place(title, last); };
     if (pd.titleBeforeHeader) { ttl(); head(); } else { head(); ttl(); }
-    reprint.forEach(x => place(x.band, x.ctx));
+    colTop = y;
+    colStart();
     used = false;
+  };
+  const breakPage = () => {
+    if (col < ncol - 1) { col++; y = colTop; bcol = null; colStart(); used = false; } else { closePage(); startPage(); }
+  };
+  // AllowSplit: o que passa do limite vai para a página seguinte
+  const split = ps => {
+    const tmp = [];
+    let yy = y;
+    ps.forEach(p => { p.out.forEach(it => { it.top += yy; tmp.push(it); }); yy += p.h; });
+    tmp.filter(it => it.top < limit).forEach(it => { it.height = Math.min(it.height, limit - it.top); it.left += col * colW; items.push(it); });
+    breakPage();
+    if (halt()) return;
+    const off = y - limit;
+    tmp.filter(it => it.top >= limit).forEach(it => { it.top += off; it.left += col * colW; items.push(it); });
+    y = Math.max(y, yy + off);
+    if (rt) ps.forEach(p => rt.fire(p.b, 'OnAfterPrint'));
+  };
+  const outl = (b, ctx, top) => {
+    const e = xval(b, 'OutlineText');
+    if (!e || !e.trim()) return;
+    const v = calc(e, ctx);
+    if (v != null && v !== '') outline.push({ text: String(v), page: base + pages.length - 1, top, level: lvl.get(b) || 0 });
   };
   const emit = (b, ctx) => {
     if (halt()) return;
     const ps = chainPrep(b, ctx);
     if (!ps.length) return;
     const need = ps.reduce((a, x) => a + x.h, 0);
-    if (used && (b.startNewPage || y + need > limit)) { closePage(); startPage(); if (halt()) return; }
-    lay(ps);
+    let top = y;
+    // colunas da banda: as linhas seguintes vão lado a lado na mesma faixa
+    if (b.columns > 1 && bcol && bcol.b === b && bcol.i < b.columns - 1) {
+      bcol.i++;
+      top = bcol.top;
+      lay(ps, top, col * colW + bcol.i * bcol.w);
+      y = Math.max(y, top + need);
+    } else {
+      if (used && (b.startNewPage || y + need > limit)) {
+        if (b.allowSplit && !b.startNewPage && limit - y > 1) { split(ps); used = true; last = ctx; return; }
+        breakPage();
+        if (halt()) return;
+      }
+      top = y;
+      bcol = b.columns > 1 ? { b, i: 0, top, w: (b.columnWidth || innerW / b.columns) + (b.columnGap || 0) } : null;
+      lay(ps, null, col * colW);
+    }
     used = true;
     last = ctx;
+    outl(b, ctx, top);
     if (b.reprintOnNewPage) reprint.push({ band: b, ctx });
   };
   const drop = b => { const i = reprint.findIndex(x => x.band === b); if (i >= 0) reprint.splice(i, 1); };
+  // KeepTogether/KeepHeader: guarda o estado; se o bloco mudou de página (ou coluna), volta e recomeça na seguinte
+  const snap = () => ({ n: pages.length, len: items.length, y, used, last, col, bcol, page: st.page, rep: reprint.slice(), ol: outline.length });
+  const moved = s => s.used && (pages.length > s.n || col !== s.col);
+  const back = s => {
+    pages.length = s.n;
+    items = pages[s.n - 1];
+    items.length = s.len;
+    Object.assign(st, { page: s.page });
+    y = s.y; used = s.used; last = s.last; col = s.col; bcol = s.bcol;
+    reprint.splice(0, reprint.length, ...s.rep);
+    outline.length = s.ol;
+    breakPage();
+  };
   if (rt) rt.eng = {
     pageH: H, pageW: pd.paperWidth * PX_PER_MM,
     free: () => limit - y, getY: () => y - mt, setY: v => { y = mt + v; },
     page: () => st.page, total: () => base + pages.length,
     newPage: () => { closePage(); startPage(); },
+    newColumn: breakPage,
     showBand: b => { if (pd.bands.includes(b)) emit(b, last); },
   };
   const gscope = {};
@@ -1491,35 +1737,82 @@ function runReport(report, pageIndex, opts) {
     const heads = lead.filter(x => x.kind === 'Header'), gh = lead.filter(x => x.kind === 'GroupHeader');
     const gf = trail.filter(x => x.kind === 'GroupFooter'), foots = trail.filter(x => x.kind === 'Footer');
     const ds = mb0.dataset;
-    const rows = ds ? sampleRows(report, ds) : [{}];
-    if (!rows.length) return;
-    const seg = ds ? { [ds]: rows } : {};
     const cur = row => (ds ? { [ds]: row } : {});
     const ctx = (c, sc, line) => ({ cur: c, scope: sc, master: ds, line });
+    const dets = trail.filter(x => x.kind === 'DetailData' && x.dataset);
+    const detOf = (db, row) => {
+      const dr = detailRows(report, db.dataset, ds, row);
+      return db.filter ? dr.filter((x, j) => truthy(calc(db.filter, ctx(Object.assign({}, cur(row), { [db.dataset]: x }), {}, j + 1)))) : dr;
+    };
+    // sem dataset, RowCount diz quantas vezes a banda imprime
+    let rows = ds ? sampleRows(report, ds) : Array.from({ length: Math.max(1, mb0.rowCount || 0) }, () => ({}));
+    if (mb0.filter) rows = rows.filter((row, i) => truthy(calc(mb0.filter, ctx(cur(row), {}, i + 1))));
+    // PrintIfDetailEmpty falso: mestre sem detalhe não imprime (só quando o detalhe tem dados carregados)
+    if (dets.length && !xbool(mb0, 'PrintIfDetailEmpty', false) && dets.some(d => sampleRows(report, d.dataset).length)) rows = rows.filter(row => dets.some(d => detOf(d, row).length));
+    if (!rows.length) return;
+    gh.forEach((g, k) => lvl.set(g, k));
+    lvl.set(mb0, gh.length);
+    dets.forEach(d => lvl.set(d, gh.length + 1));
+    const seg = ds ? { [ds]: rows } : {};
     const grp = gh.map(() => []);
-    let prev = [];
-    const closeFrom = (lvl, row) => {
-      for (let k = gh.length - 1; k >= lvl; k--) {
+    let prev = [], keep = null, retry = -1;
+    const ss = () => ({ s: snap(), grp: grp.map(g => g.slice()), seg: Object.assign({}, seg), prev: prev.slice() });
+    const undo = x => {
+      back(x.s);
+      x.grp.forEach((g, k) => { grp[k] = g; });
+      Object.keys(seg).forEach(k => delete seg[k]);
+      Object.assign(seg, x.seg);
+      prev = x.prev;
+    };
+    const closeFrom = (lvl0, row) => {
+      for (let k = gh.length - 1; k >= lvl0; k--) {
         const f = gf[gh.length - 1 - k];
         if (f) emit(f, ctx(cur(row), Object.assign({}, seg, ds ? { [ds]: grp[k] } : {}), null));
         drop(gh[k]);
         grp[k] = [];
       }
     };
-    heads.forEach(x => emit(x, ctx(cur(rows[0]), seg, 0)));
-    for (let r = 0; r < rows.length && !halt(); r++) {
+    // grupo com KeepTogether que passou de página: volta ao cabeçalho dele
+    const keepBack = (lvl0, r) => {
+      if (!keep || keep.lvl < lvl0) return null;
+      const k = keep;
+      keep = null;
+      if (!moved(k.x.s)) return null;
+      undo(k.x);
+      retry = k.r;
+      return k.r - 1;
+    };
+    for (let r = 0; r <= rows.length && !halt(); r++) {
+      if (r === rows.length) {
+        closeFrom(0, rows[r - 1]);
+        const j = keepBack(0, r);
+        if (j == null) break;
+        r = j;
+        continue;
+      }
       const row = rows[r];
       const vals = gh.map(g => { const v = evalCond(g.condition, ctx(cur(row), seg, r + 1), st); return String(v == null ? '' : v); });
       const ch = r === 0 ? 0 : vals.findIndex((v, k) => v !== prev[k]);
-      if (r > 0 && ch >= 0) closeFrom(ch, rows[r - 1]);
-      if (r === 0 || ch >= 0) for (let k = ch; k < gh.length; k++) { grp[k] = []; emit(gh[k], ctx(cur(row), ds ? { [ds]: [row] } : {}, r + 1)); }
+      if (r > 0 && ch >= 0 && r !== retry) {
+        closeFrom(ch, rows[r - 1]);
+        const j = keepBack(ch, r);
+        if (j != null) { r = j; continue; }
+      }
+      const rk = r !== retry && (mb0.keepTogether || (r === 0 && mb0.keepHeader && heads.length)) ? ss() : null;
+      if (r === 0) heads.forEach(x => emit(x, ctx(cur(row), seg, 0)));
+      if (r === 0 || ch >= 0) for (let k = ch; k < gh.length; k++) {
+        if (!keep && gh[k].keepTogether && r !== retry) keep = { lvl: k, r, x: ss() };
+        grp[k] = [];
+        emit(gh[k], ctx(cur(row), ds ? { [ds]: [row] } : {}, r + 1));
+      }
       prev = vals;
       grp.forEach(g => g.push(row));
       emit(mb0, ctx(cur(row), ds ? { [ds]: [row] } : {}, r + 1));
+      if (rt && dets.length) { rt.ctx = last; rt.fire(mb0, 'OnMasterDetail'); }
       trail.forEach((db, k) => {
         if (db.kind !== 'DetailData' || !db.dataset) return;
         const dh = trail.slice(0, k).reverse().find(x => x.kind === 'DetailHeader'), df = trail.slice(k + 1).find(x => x.kind === 'DetailFooter');
-        const dr = detailRows(report, db.dataset, ds, row);
+        const dr = detOf(db, row);
         if (!dr.length) return;
         const sc = Object.assign({}, ds ? { [ds]: [row] } : {}, { [db.dataset]: dr });
         seg[db.dataset] = (seg[db.dataset] || []).concat(dr);
@@ -1528,8 +1821,13 @@ function runReport(report, pageIndex, opts) {
         dr.forEach((x, j) => emit(db, ctx(cd(j), sc, j + 1)));
         if (df) emit(df, ctx(cd(dr.length - 1), sc, dr.length));
       });
+      if (rk && moved(rk.s)) {
+        undo(rk);
+        if (keep && keep.r === r) keep = null;
+        retry = r;
+        r--;
+      }
     }
-    closeFrom(0, rows[rows.length - 1]);
     foots.forEach(x => emit(x, ctx(cur(rows[rows.length - 1]), seg, null)));
     heads.forEach(drop);
     Object.keys(seg).forEach(k => { gscope[k] = (gscope[k] || []).concat(seg[k]); });
@@ -1551,14 +1849,16 @@ function runReport(report, pageIndex, opts) {
     }
   }
   if (sum) emit(sum, Object.assign({}, last, { scope: gscope, line: null }));
-  closePage();
+  closePage(true);
   if (rt) { rt.fire(pd, 'OnAfterPrint'); rt.eng = null; }
   if (!opts.keepTotal) pages.forEach(p => p.forEach(it => { if (it.text.includes(TOTAL_MARK)) it.text = it.text.split(TOTAL_MARK).join(String(pages.length)); }));
+  pages.outline = outline;
   return pages;
 }
 
 // ---------- script na prévia: o PascalScript roda sobre uma cópia do relatório; o export grava o Pascal intacto ----------
 const PAS = typeof Pascal !== 'undefined' ? Pascal : require('./pascal.js');
+const OJ = typeof OBJ !== 'undefined' ? OBJ : require('./objetos.js');
 const REPORT_EVENTS = ['OnStartReport', 'OnStopReport', 'OnBeforePrint', 'OnAfterPrint', 'OnGetValue', 'OnUserFunction', 'OnProgressStart', 'OnProgress', 'OnProgressStop', 'OnPreview', 'OnClickObject', 'OnDblClickObject', 'OnMouseOverObject', 'OnPrintPage', 'OnPrintReport', 'OnAfterPrintReport', 'OnBeginDoc', 'OnEndDoc', 'OnRunDialogs'];
 const BAND_EVENTS = ['OnBeforePrint', 'OnAfterPrint', 'OnAfterCalcHeight', 'OnMasterDetail'];
 const PAGE_EVENTS = ['OnBeforePrint', 'OnAfterPrint', 'OnManualBuild'];
@@ -1592,18 +1892,96 @@ function scriptErr(x) {
   const ln = PAS.errLine(x);
   return (ln ? t('app.linhaDoScript', ln) + ': ' : '') + PAS.errText(x);
 }
+// EditMask do Delphi ("!99/99/0000;1;_"): 0 9 # dígito, L l letra, A a alfanumérico, C c qualquer, \x literal, > < caixa
+const MASK_RE = { 0: /\d/, 9: /\d/, '#': /[\d+-]/, l: /\p{L}/u, a: /[\p{L}\d]/u, c: /./ };
+function maskParse(mask) {
+  const [pat, , blank] = String(mask || '').split(';'), slots = [];
+  let cs = 0;
+  for (let i = 0; i < (pat || '').length; i++) {
+    const ch = pat[i];
+    if (ch === '!') continue;
+    if (ch === '<' && pat[i + 1] === '>') { cs = 0; i++; } else if (ch === '>') cs = 1; else if (ch === '<') cs = 2;
+    else if (ch === '\\') slots.push({ lit: pat[++i] || '' });
+    else if (/[09#LlAaCc]/.test(ch)) slots.push({ re: MASK_RE[ch.toLowerCase()], cs });
+    else slots.push({ lit: ch });
+  }
+  return { slots, blank: blank || '_' };
+}
+// texto mascarado a partir de s (com ou sem os literais); campos sem caractere ficam com o branco da máscara
+function maskFill(m, s) {
+  let i = 0, out = '';
+  s = String(s || '');
+  for (const sl of m.slots) {
+    if (sl.lit != null) { out += sl.lit; if (s[i] === sl.lit) i++; continue; }
+    while (i < s.length && !sl.re.test(s[i])) i++;
+    out += i < s.length ? (sl.cs === 1 ? s[i].toUpperCase() : sl.cs === 2 ? s[i].toLowerCase() : s[i]) : m.blank;
+    if (i < s.length) i++;
+  }
+  return out;
+}
+// valor guardado: sem nenhum caractere digitado vira vazio; os brancos viram espaço
+const maskText = (m, s) => { const f = maskFill(m, s); return m.slots.some((x, k) => x.lit == null && f[k] !== m.blank) ? f.split(m.blank).join(' ') : ''; };
+const TIME_MASK = maskParse('00:00:00');
+// "Picture.PropData" (stream do Delphi em hex) -> data URL do PNG dentro dele
+function pngUrl(hex) {
+  const b = (String(hex).match(/[0-9a-f]{2}/gi) || []).map(x => parseInt(x, 16));
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  let p = -1;
+  for (let i = 0; i + 8 <= b.length && p < 0; i++) if (sig.every((v, k) => b[i + k] === v)) p = i;
+  if (p < 0) return '';
+  let e = b.length;
+  for (let i = p; i + 4 <= b.length; i++) if (b[i] === 0x49 && b[i + 1] === 0x45 && b[i + 2] === 0x4e && b[i + 3] === 0x44) { e = Math.min(i + 8, b.length); break; }
+  let s = '';
+  for (let i = p; i < e; i++) s += String.fromCharCode(b[i]);
+  return typeof btoa === 'function' ? 'data:image/png;base64,' + btoa(s) : '';
+}
+const MR = { mrok: 1, mrcancel: 2, mrabort: 3, mrretry: 4, mrignore: 5, mryes: 6, mrno: 7 };
+// Bevel: estilo CSS do desenho (Shape bsBox/bsFrame/bsTopLine/..., Style bsLowered/bsRaised)
+function bevelCss(c) {
+  const shape = (xval(c, 'Shape') || 'bsBox').toLowerCase(), up = (xval(c, 'Style') || '').toLowerCase() === 'bsraised';
+  const a = up ? '#fff' : '#808080', b = up ? '#808080' : '#fff', fr = shape === 'bsframe';
+  const ln = (side, col) => ({ ['border' + side]: '1px solid ' + col });
+  if (shape === 'bsspacer') return {};
+  if (shape === 'bstopline') return Object.assign({ height: '2px' }, ln('Top', a), ln('Bottom', b));
+  if (shape === 'bsbottomline') return Object.assign({ height: '2px', top: 'auto', bottom: '0' }, ln('Top', a), ln('Bottom', b));
+  if (shape === 'bsleftline') return Object.assign({ width: '2px' }, ln('Left', a), ln('Right', b));
+  if (shape === 'bsrightline') return Object.assign({ width: '2px', left: 'auto', right: '0' }, ln('Left', a), ln('Right', b));
+  return fr ? { border: '1px solid ' + a, boxShadow: '1px 1px 0 ' + b + ', inset 1px 1px 0 ' + b } : Object.assign({}, ln('Top', a), ln('Left', a), ln('Bottom', b), ln('Right', b));
+}
 // cópia do relatório com o estado de execução dos controles e das páginas
 function prepRun(report) {
   const r = JSON.parse(JSON.stringify(report));
   r.pages.forEach(p => {
     p.visible = xbool(p, 'Visible', true);
     ctlAll(p.controls).forEach(c => {
+      // campos de data de terceiros (TfrxcxDateEdit, DateTimePicker) rodam como o DateEdit nativo
+      if (c.kind === 'Custom' && /date(edit|timepicker|picker)/i.test(c.class || '')) c.kind = 'DateEdit';
       c.enabled = xbool(c, 'Enabled', true);
       c.visible = xbool(c, 'Visible', true);
       if (c.kind === 'ComboBox') c.index = Math.round(xnum(c, 'ItemIndex', c.items.indexOf(c.text)));
       if (c.kind === 'DateEdit') c.date = xnum(c, 'Date', Math.floor(PAS.fromJs(new Date())));
       if (c.kind === 'CheckBox' && xval(c, 'State')) c.checked = xval(c, 'State') === 'cbChecked';
+      const ty = ctlType(c);
+      if (ty) c.kind = ty;
+      const k = c.kind, lines = s => (s || '').split(/\r?\n/).filter(Boolean);
+      if (k === 'Memo') c.text = (xval(c, 'Lines.Text') ?? xval(c, 'Text') ?? c.text).replace(/\r\n/g, '\n');
+      if (k === 'ListBox' || k === 'CheckListBox') {
+        c.items = lines(xval(c, 'Items.Text'));
+        c.index = Math.round(xnum(c, 'ItemIndex', -1));
+        if (c.index >= c.items.length) c.index = -1;
+        c.checks = [];
+      }
+      if (k === 'RadioButton') c.checked = xbool(c, 'Checked', false);
+      if (k === 'SpeedButton') { const m = xval(c, 'ModalResult') || ''; c.modalResult = MR[m.toLowerCase()] || parseInt(m, 10) || 0; }
+      if (k === 'PageControl') c.active = Math.round(xnum(c, 'ActivePageIndex', 0));
+      if (k === 'MaskEdit') { c.mask = xval(c, 'EditMask') || ''; const s = xval(c, 'Text') ?? c.text; c.text = c.mask ? maskText(maskParse(c.mask), s) : s; }
+      if (k === 'TimeEdit') c.date = xnum(c, 'Time', PAS.fromJs(new Date()) % 1);
+      if (k === 'Image') c.image = pngUrl(xval(c, 'Picture.PropData') || '');
+      if (k === 'DBLookup') { c.ls = xval(c, 'ListSource') || xval(c, 'DataSet') || ''; c.lf = xval(c, 'ListField') || ''; c.kf = xval(c, 'KeyField') || ''; c.kv = xval(c, 'KeyValue') ?? ''; }
     });
+    // irmãos de cada pai: o RadioButton é exclusivo dentro deles
+    const sibs = list => list.forEach(c => { Object.defineProperty(c, 'sibs', { value: list }); sibs(c.children || []); });
+    sibs(p.controls);
   });
   return r;
 }
@@ -1666,20 +2044,46 @@ function makeRuntime(r, ui) {
     Height: [() => p.height, v => { p.height = num(v); if (rt.refresh) rt.refresh(p); }],
     ModalResult: [() => p.modal || 0, v => { p.modal = num(v); if (p.modal && rt.closeDlg) rt.closeDlg(p.modal); }],
   }, methods: { Close: () => { if (rt.closeDlg) rt.closeDlg(2); }, Hide: () => { if (rt.closeDlg) rt.closeDlg(2); }, Show: () => {}, ShowModal: () => 1 } });
+  // DBLookupComboBox: linhas do ListSource, rótulo de ListField e chave de KeyField (c.kv = KeyValue)
+  rt.lookup = c => {
+    const rows = c.ls ? sampleRows(r, c.ls) : [], lf = String(c.lf || '').split(';')[0], kf = c.kf || lf;
+    const lab = w => str(rowGet(w, lf) ?? ''), key = w => str(rowGet(w, kf) ?? '');
+    return { rows, lab, key, index: rows.findIndex(w => key(w) === str(c.kv)) };
+  };
   const ctlPx = c => {
     const set = f => ctlSet(c, f);
-    const text = () => c.kind === 'ComboBox' ? (c.index >= 0 ? c.items[c.index] || '' : c.text) : c.kind === 'DateEdit' ? PAS.fmtDateTime('dd/mm/yyyy', c.date) : CAPTION_KINDS.includes(c.kind) && c.kind !== 'Edit' ? c.caption : c.text;
+    const lk = () => { const q = rt.lookup(c); return q.index >= 0 ? q.lab(q.rows[q.index]) : ''; };
+    const text = () => c.kind === 'ComboBox' ? (c.index >= 0 ? c.items[c.index] || '' : c.text) : c.kind === 'DateEdit' ? PAS.fmtDateTime('dd/mm/yyyy', c.date) : c.kind === 'TimeEdit' ? PAS.fmtDateTime('hh:nn:ss', c.date) : c.kind === 'DBLookup' ? lk() : c.kind === 'Memo' ? c.text.replace(/\n/g, '\r\n') : CAPTION_KINDS.includes(c.kind) && c.kind !== 'Edit' ? c.caption : c.text;
     const bag = new Map();
-    if (c.kind === 'Custom') (c.extra || []).forEach(x => bag.set(x[0].toLowerCase(), x[1]));
-    return PAS.obj({ name: c.name, cls: ['Tfrx' + (c.kind === 'Custom' ? c.class || 'Custom' : c.kind + 'Control'), 'TfrxDialogControl'], bag, props: Object.assign(geo(c, set), {
+    if (c.class) (c.extra || []).forEach(x => bag.set(x[0].toLowerCase(), x[1]));
+    return PAS.obj({ name: c.name, cls: [c.class || 'Tfrx' + c.kind + 'Control', 'TfrxDialogControl'], bag, props: Object.assign(geo(c, set), {
       Caption: [() => c.caption, set(v => { c.caption = str(v); })],
       Text: [text, set(v => {
         const s = str(v);
-        if (c.kind === 'ComboBox') { c.text = s; c.index = c.items.indexOf(s); } else if (c.kind === 'DateEdit') { const d = PAS.parseDate(s); if (d != null) c.date = d; } else if (CAPTION_KINDS.includes(c.kind)) c.caption = s; else c.text = s;
+        if (c.kind === 'ComboBox') { c.text = s; c.index = c.items.indexOf(s); } else if (c.kind === 'DateEdit') { const d = PAS.parseDate(s); if (d != null) c.date = d; } else if (c.kind === 'TimeEdit') { const m = /^\s*(\d+):(\d+)(?::(\d+))?\s*$/.exec(s); if (m) c.date = ((+m[1] % 24) * 3600 + (+m[2] % 60) * 60 + (+m[3] || 0) % 60) / 86400; }
+        else if (c.kind === 'DBLookup') { const q = rt.lookup(c), w = q.rows.find(x => q.lab(x) === s); c.kv = w ? q.key(w) : ''; }
+        else if (c.kind === 'MaskEdit') c.text = c.mask ? maskText(maskParse(c.mask), s) : s;
+        else if (c.kind === 'Memo') c.text = s.replace(/\r\n/g, '\n');
+        else if (CAPTION_KINDS.includes(c.kind)) c.caption = s; else c.text = s;
       })],
-      Checked: [() => !!c.checked, set(v => { c.checked = truthy(v); })],
+      EditMask: [() => c.mask || '', set(v => { c.mask = str(v); c.text = c.mask ? maskText(maskParse(c.mask), c.text) : c.text; })],
+      Checked: [() => c.kind === 'CheckListBox' ? new PAS.IProp(i => !!c.checks[Math.trunc(num(i))], (i, v) => { c.checks[Math.trunc(num(i))] = truthy(v); if (rt.refresh) rt.refresh(c); }) : !!c.checked, set(v => {
+        c.checked = truthy(v);
+        if (c.checked && c.kind === 'RadioButton') (c.sibs || []).forEach(k => { if (k !== c && k.kind === 'RadioButton') k.checked = false; });
+      })],
       State: [() => (c.checked ? 'cbChecked' : 'cbUnchecked'), set(v => { c.checked = String(v).toLowerCase() === 'cbchecked'; })],
-      ItemIndex: [() => (c.index == null ? -1 : c.index), set(v => { c.index = Math.trunc(num(v)); if (c.index >= c.items.length) c.index = -1; })],
+      ItemIndex: [() => c.kind === 'DBLookup' ? rt.lookup(c).index : c.index == null ? -1 : c.index, set(v => {
+        c.index = Math.trunc(num(v));
+        if (c.kind === 'DBLookup') { const q = rt.lookup(c); c.kv = q.rows[c.index] ? q.key(q.rows[c.index]) : ''; } else if (c.index >= c.items.length) c.index = -1;
+      })],
+      KeyValue: [() => c.kv ?? '', set(v => { c.kv = str(v); })],
+      ListSource: [() => c.ls || '', set(v => { c.ls = str(v); })],
+      DataSet: [() => c.ls || '', set(v => { c.ls = str(v); })],
+      ListField: [() => c.lf || '', set(v => { c.lf = str(v); })],
+      KeyField: [() => c.kf || '', set(v => { c.kf = str(v); })],
+      ActivePageIndex: [() => c.active || 0, set(v => { c.active = Math.max(0, Math.trunc(num(v))); })],
+      PageCount: [() => (c.children || []).length],
+      ActivePage: [() => px((c.children || [])[c.active || 0]), set(v => { const k = (c.children || []).indexOf(v && v.$t); if (k >= 0) c.active = k; })],
       Items: [() => strs(() => c.items, set(() => {})), set(v => { c.items = v instanceof PAS.PStrings ? v.items.slice() : str(v).split(/\r?\n/).filter(Boolean); })],
       Lines: [() => strs(() => c.text === '' ? [] : c.text.split(/\r?\n/), set(xs => { c.text = xs.join('\n'); }))],
       Date: [() => c.date || 0, set(v => { c.date = Math.floor(num(v)); })],
@@ -1687,7 +2091,7 @@ function makeRuntime(r, ui) {
       Enabled: [() => c.enabled, set(v => { c.enabled = truthy(v); })],
       Visible: [() => c.visible, set(v => { c.visible = truthy(v); })],
       ModalResult: [() => c.modalResult, set(v => { c.modalResult = Math.trunc(num(v)); })],
-    }), methods: { SetFocus: () => { if (rt.focus) rt.focus(c); }, Clear: set(() => { c.text = ''; if (c.kind === 'ComboBox') c.items = []; }) } });
+    }), methods: { SetFocus: () => { if (rt.focus) rt.focus(c); }, Clear: set(() => { c.text = ''; if (['ComboBox', 'ListBox', 'CheckListBox'].includes(c.kind)) { c.items = []; c.index = -1; c.checks = []; } }) } });
   };
   const dsPx = d => {
     const rows = () => sampleRows(r, d.name);
@@ -1729,7 +2133,7 @@ function makeRuntime(r, ui) {
     FinalPass: [() => true], DoublePass: [() => false],
   }, methods: {
     NewPage: () => { if (rt.eng) rt.eng.newPage(); },
-    NewColumn: () => { if (rt.eng) rt.eng.newPage(); },
+    NewColumn: () => { if (rt.eng) rt.eng.newColumn(); },
     StopReport: () => { rt.stopped = true; },
     ShowBand: b => { if (rt.eng && b && b.$t) rt.eng.showBand(b.$t); },
   } });
@@ -1761,19 +2165,37 @@ function makeRuntime(r, ui) {
     ident: n => (n === 'engine' ? engine : n === 'report' ? reportPx : byName.has(n) ? px(byName.get(n)) : undefined),
     angle,
     func: n => (n === 'get' ? (k => { const v = rt.getVar(str(k)); return v === undefined ? null : v; }) : null),
-    unknown: d => { note(t('app.scriptSemFuncao', d)); return ''; },
+    user: () => !!(r.events && r.events.OnUserFunction),
+    unknown: (d, a) => {
+      // OnUserFunction(MethodName: String; var Params: Variant): Variant
+      const proc = r.events && r.events.OnUserFunction;
+      if (proc && ip && ip.has(proc)) {
+        try { const v = ip.call(proc, [d.toUpperCase(), a || []]); if (v != null) return v; } catch (x) { note(t('app.erroNoEvento', proc, scriptErr(x))); return ''; }
+      }
+      note(t('app.scriptSemFuncao', d)); return '';
+    },
+    skipped: x => note(t('app.scriptPulou', scriptErr(x))),
     message: m => { if (rt.ui.message) rt.ui.message(m); else note(t('app.scriptMensagem', m)); },
     confirm: m => (rt.ui.confirm ? rt.ui.confirm(m) : true),
     prompt: (l, d) => (rt.ui.prompt ? rt.ui.prompt(l, d) : d),
   };
-  try { if (r.script.trim()) ip = new PAS.Interp(PAS.compile(r.script), host); } catch (x) { note(t('app.erroNoScript', scriptErr(x))); }
-  rt.ok = !!ip;
+  try { ip = new PAS.Interp(PAS.compile(r.script.trim() ? r.script : 'begin end.'), host); } catch (x) { note(t('app.erroNoScript', scriptErr(x))); }
+  rt.ok = !!ip && !!r.script.trim();
   rt.px = px;
   // expressão de [ ] num memo; undefined = não avaliou
   rt.expr = src => {
     if (!ip) return undefined;
     ip.steps = 0;
     try { return ip.evalExpr(src); } catch (x) { note(t('app.erroNaExpressao', src, scriptErr(x))); return undefined; }
+  };
+  // OnGetValue(const VarName: String; var Value: Variant); undefined = sem handler ou Value vazio
+  rt.getValue = n => {
+    const proc = r.events && r.events.OnGetValue;
+    if (!proc || !ip) return undefined;
+    if (!ip.has(proc)) { note(t('app.scriptSemProc', proc)); return undefined; }
+    let v = null;
+    try { ip.call(proc, [str(n), { $ref: true, get: () => v, set: x => { v = x; } }]); } catch (x) { note(t('app.erroNoEvento', proc, scriptErr(x))); return undefined; }
+    return v == null || v === '' ? undefined : v;
   };
   // dispara o evento `ev` de `tg`; erro vira aviso e a prévia segue
   rt.fire = (tg, ev, args) => {
@@ -1826,10 +2248,19 @@ async function runFull(report, pageIndex, opts) {
     }
   }
   if (!out.cancelled) {
+    rt.fire(r, 'OnBeforePrint');
+    rt.fire(r, 'OnProgressStart', ['ptRunning', 0]);
+    // página citada por um SubReport só imprime dentro dele
+    const subs = new Set(r.pages.flatMap(p => p.bands.flatMap(b => b.objects.filter(o => o.kind === 'SubReport' && o.page).map(o => o.page))));
     r.pages.forEach((p, i) => {
-      if (p.kind === 'Dialog' || rt.stopped || (one ? i !== pageIndex : !p.visible)) return;
-      runReport(r, i, { rt, base: out.pages.length, now: opts.now, keepTotal: true }).forEach(items => out.pages.push({ items, pd: p }));
+      if (p.kind === 'Dialog' || rt.stopped || (one ? i !== pageIndex : !p.visible || subs.has(p.name))) return;
+      const ps = runReport(r, i, { rt, base: out.pages.length, now: opts.now, keepTotal: true });
+      out.outline = (out.outline || []).concat(ps.outline || []);
+      ps.forEach(items => out.pages.push({ items, pd: p }));
+      rt.fire(r, 'OnProgress', ['ptRunning', out.pages.length]);
     });
+    rt.fire(r, 'OnProgressStop', ['ptRunning', out.pages.length]);
+    rt.fire(r, 'OnAfterPrint');
     out.pages.forEach(p => p.items.forEach(it => { if (it.text.includes(TOTAL_MARK)) it.text = it.text.split(TOTAL_MARK).join(String(out.pages.length)); }));
   }
   rt.fire(r, 'OnStopReport');
@@ -2086,6 +2517,7 @@ const I18N = {
     'ui.primeiraPosicaoNa': 'Primeira posição na banda (desenhado por baixo)',
     'ui.semPagina': '(sem página)',
     'ui.coluna': 'Coluna',
+    'ui.total': 'Total',
     'tbl.valor': 'Valor',
     'ui.alturaDaBanda': 'Altura da banda',
     'ui.controles': 'Controles',
@@ -2132,13 +2564,18 @@ const I18N = {
     'props.eventos': 'Eventos',
     'props.adicionarEvento': 'Adicionar evento',
     'props.atributosFrExtras': 'Atributos FR extras ({0})',
+    'ui.guiaDica': 'Arraste para mover; solte sobre a régua para remover',
+    'fmt.texto': 'Texto', 'fmt.moldura': 'Moldura', 'fmt.tamanho': 'Tamanho da fonte', 'fmt.negrito': 'Negrito', 'fmt.italico': 'Itálico', 'fmt.sublinhado': 'Sublinhado', 'fmt.corFonte': 'Cor da fonte',
+    'fmt.esq': 'Esquerda', 'fmt.cen': 'Centro', 'fmt.dir': 'Direita', 'fmt.just': 'Justificado', 'fmt.topo': 'Topo', 'fmt.meio': 'Meio', 'fmt.base': 'Base',
+    'fmt.bCima': 'Cima', 'fmt.bBaixo': 'Baixo', 'fmt.bEsq': 'Borda esq.', 'fmt.bDir': 'Borda dir.', 'fmt.bTodas': 'Todas', 'fmt.bNenhuma': 'Nenhuma', 'fmt.corBorda': 'Cor da borda', 'fmt.sombra': 'Sombra', 'fmt.preench': 'Preenchimento', 'fmt.semPreench': 'Sem preench.',
+    'conn.assistente': 'Assistente de conexão…', 'conn.servidor': 'Servidor', 'conn.porta': 'Porta', 'conn.usuario': 'Usuário', 'conn.senha': 'Senha', 'conn.testar': 'Testar', 'conn.testando': 'Testando…', 'conn.ok': 'Conexão OK', 'conn.aplicar': 'Aplicar',
     'props.atributo': 'Atributo',
     'props.removerAtributo': 'Remover atributo',
     'props.adicionarAtributo': 'Adicionar atributo',
-    'props.aImagemPrecisa': 'A imagem precisa ser PNG.',
-    'props.carregarPng': 'Carregar PNG',
+    'props.aImagemPrecisa': 'A imagem precisa ser PNG, JPEG, GIF ou BMP.',
+    'props.carregarPng': 'Carregar imagem',
     'props.limpar': 'Limpar',
-    'props.pngEmbutido0': 'PNG embutido, {0} KB',
+    'props.pngEmbutido0': 'Imagem embutida, {0} KB',
     'props.nenhumaImagem': 'Nenhuma imagem',
     'props.textoAvancado': 'Texto avançado',
     'props.rotacao': 'Rotação',
@@ -2154,6 +2591,9 @@ const I18N = {
     'props.suprimirRepetidos': 'Suprimir repetidos',
     'props.cortar': 'Cortar',
     'props.nenhumStyle': 'Nenhum style.',
+    'props.gerenciarEstilos': 'Gerenciar estilos',
+    'props.herdaDe': 'Herda de {0}',
+    'props.herdado': 'Herdado do relatório pai',
     'props.adicionarStyle': 'Adicionar style',
     'props.removerStyle': 'Remover style',
     'props.fonte': 'Fonte',
@@ -2182,8 +2622,12 @@ const I18N = {
     'props.autor': 'Autor',
     'props.controle0': 'Controle: {0}',
     'props.classe': 'Classe',
+    'props.legenda': 'Legenda',
+    'props.resultado': 'Resultado',
+    'tbl.subrelatorio': 'Sub-relatório',
     'ui.nenhum': 'Nenhum',
     'props.itens': 'Itens',
+    'props.novaAba': 'Nova aba',
     'props.marcada': 'Marcada',
     'props.removerControle': 'Remover controle',
     'props.paginaDeDialogo': 'Página de diálogo (px)',
@@ -2233,6 +2677,7 @@ const I18N = {
     'data.0CampoS': '{0} campo(s) detectado(s).',
     'data.falhaAoDetectar': 'Falha ao detectar campos: {0}',
     'data.adicioneUmDataset': 'Adicione um dataset para começar.',
+    'data.conexoesVariaveis': 'Conexões e variáveis',
     'data.detectarCampos': 'Detectar campos',
     'data.padraoPeloTipo': 'padrão pelo tipo',
     'data.conexao': 'Conexão',
@@ -2286,6 +2731,7 @@ const I18N = {
     'app.erroNaExpressao': '[{0}]: {1}',
     'app.scriptSemProc': 'Evento ligado a {0}, que não existe no script',
     'app.scriptSemFuncao': '{0} não existe na prévia; devolveu vazio',
+    'app.scriptPulou': 'instrução pulada na prévia (o script chama funções que não existem aqui): {0}',
     'app.scriptSemValor': '<{0}> sem valor na prévia',
     'app.scriptMensagem': 'Mensagem: {0}',
     'app.erroDoDataset': '{0}: {1}',
@@ -2313,7 +2759,6 @@ const I18N = {
     'app.importacaoRecusada0': 'Importação recusada: {0}',
     'app.naoFoiPossivel': 'Não foi possível abrir {0}: {1}',
     'app.exportacaoRecusada0': 'Exportação recusada: {0}',
-    'app.descartarORelatorio': 'Descartar o relatório atual e começar um novo?',
     'ui.removerABanda': 'Remover a banda {0} e seus {1} objeto(s)?',
     'ui.removerAPagina': 'Remover a página {0} e suas {1}?',
     'ui.0ControleS': '{0} controle(s)',
@@ -2334,18 +2779,20 @@ const I18N = {
     'app.novoPadrao': 'Novo padrão',
     'app.assistenteDeNovo': 'Assistente de novo relatório',
     'app.novoRelatorio': 'Novo relatório',
-    'app.abrir': 'Abrir',
+    'app.abrir': 'Abrir…',
     'app.salvar': 'Salvar',
-    'app.importarUmRelatorio': 'Importar um relatório .fr3',
-    'app.abrirFr3': 'Abrir .fr3',
-    'app.salvarComoFr3': 'Salvar como .fr3',
-    'app.salvarFr3': 'Salvar .fr3',
+    'app.salvarComo': 'Salvar como…',
+    'app.semTitulo': 'sem título',
+    'app.descartarAlteracoes': 'Há alterações não salvas em {0}. Descartar?',
+    'app.sairSemSalvar': 'Há alterações não salvas em {0}. Sair sem salvar?',
+    'app.recuperarRascunho': 'Há um rascunho não salvo de {0} ({1}). Recuperar?',
     'app.fechar': 'Fechar',
     'app.arquivo': 'Arquivo',
     'app.idioma': 'Idioma',
     'app.ferramentas': 'Ferramentas',
     'app.propriedades': 'Propriedades',
     'app.reguas': 'Réguas',
+    'app.exibir': 'Exibir',
     'app.paineisDica': 'Mostrar ou ocultar (Ctrl+\\ alterna os dois painéis)',
     'app.design': 'Design',
     'tbl.dados': 'Dados',
@@ -2354,6 +2801,15 @@ const I18N = {
     'ui.zoom': 'Zoom',
     'app.anterior': 'Anterior',
     'app.proxima': 'Próxima',
+    'pv.painel': 'Painel',
+    'pv.buscar': 'Buscar',
+    'pv.proximo': 'Próximo',
+    'pv.imprimir': 'Imprimir',
+    'pv.exportar': 'Exportar…',
+    'pv.miniaturas': 'Páginas',
+    'pv.estrutura': 'Estrutura',
+    'pv.naoEncontrado': 'Não encontrado: {0}',
+    'pv.erro': 'Falha ao imprimir ou exportar: {0}',
     'app.scriptDoRelatorio': 'Script do relatório (PascalScript)',
   },
   en: {
@@ -2517,6 +2973,7 @@ const I18N = {
     'ui.primeiraPosicaoNa': 'First position in the band (drawn underneath)',
     'ui.semPagina': '(no page)',
     'ui.coluna': 'Column',
+    'ui.total': 'Total',
     'tbl.valor': 'Value',
     'ui.alturaDaBanda': 'Band height',
     'ui.controles': 'Controls',
@@ -2563,13 +3020,18 @@ const I18N = {
     'props.eventos': 'Events',
     'props.adicionarEvento': 'Add event',
     'props.atributosFrExtras': 'Extra FR attributes ({0})',
+    'ui.guiaDica': 'Drag to move; drop on the ruler to remove',
+    'fmt.texto': 'Text', 'fmt.moldura': 'Frame', 'fmt.tamanho': 'Font size', 'fmt.negrito': 'Bold', 'fmt.italico': 'Italic', 'fmt.sublinhado': 'Underline', 'fmt.corFonte': 'Font color',
+    'fmt.esq': 'Left', 'fmt.cen': 'Center', 'fmt.dir': 'Right', 'fmt.just': 'Justify', 'fmt.topo': 'Top', 'fmt.meio': 'Middle', 'fmt.base': 'Bottom',
+    'fmt.bCima': 'Top edge', 'fmt.bBaixo': 'Bottom edge', 'fmt.bEsq': 'Left edge', 'fmt.bDir': 'Right edge', 'fmt.bTodas': 'All', 'fmt.bNenhuma': 'None', 'fmt.corBorda': 'Border color', 'fmt.sombra': 'Shadow', 'fmt.preench': 'Fill', 'fmt.semPreench': 'No fill',
+    'conn.assistente': 'Connection wizard…', 'conn.servidor': 'Server', 'conn.porta': 'Port', 'conn.usuario': 'User', 'conn.senha': 'Password', 'conn.testar': 'Test', 'conn.testando': 'Testing…', 'conn.ok': 'Connection OK', 'conn.aplicar': 'Apply',
     'props.atributo': 'Attribute',
     'props.removerAtributo': 'Remove attribute',
     'props.adicionarAtributo': 'Add attribute',
-    'props.aImagemPrecisa': 'The image must be a PNG.',
-    'props.carregarPng': 'Load PNG',
+    'props.aImagemPrecisa': 'The image must be PNG, JPEG, GIF or BMP.',
+    'props.carregarPng': 'Load image',
     'props.limpar': 'Clear',
-    'props.pngEmbutido0': 'Embedded PNG, {0} KB',
+    'props.pngEmbutido0': 'Embedded image, {0} KB',
     'props.nenhumaImagem': 'No image',
     'props.textoAvancado': 'Advanced text',
     'props.rotacao': 'Rotation',
@@ -2585,6 +3047,9 @@ const I18N = {
     'props.suprimirRepetidos': 'Suppress repeated',
     'props.cortar': 'Clip',
     'props.nenhumStyle': 'No styles.',
+    'props.gerenciarEstilos': 'Manage styles',
+    'props.herdaDe': 'Inherits from {0}',
+    'props.herdado': 'Inherited from the parent report',
     'props.adicionarStyle': 'Add style',
     'props.removerStyle': 'Remove style',
     'props.fonte': 'Font',
@@ -2613,8 +3078,12 @@ const I18N = {
     'props.autor': 'Author',
     'props.controle0': 'Control: {0}',
     'props.classe': 'Class',
+    'props.legenda': 'Caption',
+    'props.resultado': 'Modal result',
+    'tbl.subrelatorio': 'Subreport',
     'ui.nenhum': 'None',
     'props.itens': 'Items',
+    'props.novaAba': 'New tab',
     'props.marcada': 'Checked',
     'props.removerControle': 'Remove control',
     'props.paginaDeDialogo': 'Dialog page (px)',
@@ -2664,6 +3133,7 @@ const I18N = {
     'data.0CampoS': '{0} field(s) detected.',
     'data.falhaAoDetectar': 'Failed to detect fields: {0}',
     'data.adicioneUmDataset': 'Add a dataset to get started.',
+    'data.conexoesVariaveis': 'Connections and variables',
     'data.detectarCampos': 'Detect fields',
     'data.padraoPeloTipo': 'default by type',
     'data.conexao': 'Connection',
@@ -2717,6 +3187,7 @@ const I18N = {
     'app.erroNaExpressao': '[{0}]: {1}',
     'app.scriptSemProc': 'Event bound to {0}, which is not in the script',
     'app.scriptSemFuncao': '{0} does not exist in the preview; returned empty',
+    'app.scriptPulou': 'statement skipped in the preview (the script calls functions missing here): {0}',
     'app.scriptSemValor': '<{0}> has no value in the preview',
     'app.scriptMensagem': 'Message: {0}',
     'app.erroDoDataset': '{0}: {1}',
@@ -2744,7 +3215,6 @@ const I18N = {
     'app.importacaoRecusada0': 'Import refused: {0}',
     'app.naoFoiPossivel': 'Could not open {0}: {1}',
     'app.exportacaoRecusada0': 'Export refused: {0}',
-    'app.descartarORelatorio': 'Discard the current report and start a new one?',
     'ui.removerABanda': 'Remove band {0} and its {1} object(s)?',
     'ui.removerAPagina': 'Remove page {0} and its {1}?',
     'ui.0ControleS': '{0} control(s)',
@@ -2765,18 +3235,20 @@ const I18N = {
     'app.novoPadrao': 'New from template',
     'app.assistenteDeNovo': 'New report wizard',
     'app.novoRelatorio': 'New report',
-    'app.abrir': 'Open',
+    'app.abrir': 'Open…',
     'app.salvar': 'Save',
-    'app.importarUmRelatorio': 'Import an .fr3 report',
-    'app.abrirFr3': 'Open .fr3',
-    'app.salvarComoFr3': 'Save as .fr3',
-    'app.salvarFr3': 'Save .fr3',
+    'app.salvarComo': 'Save as…',
+    'app.semTitulo': 'untitled',
+    'app.descartarAlteracoes': '{0} has unsaved changes. Discard them?',
+    'app.sairSemSalvar': '{0} has unsaved changes. Quit without saving?',
+    'app.recuperarRascunho': 'There is an unsaved draft of {0} ({1}). Recover it?',
     'app.fechar': 'Close',
     'app.arquivo': 'File',
     'app.idioma': 'Language',
     'app.ferramentas': 'Tools',
     'app.propriedades': 'Properties',
     'app.reguas': 'Rulers',
+    'app.exibir': 'View',
     'app.paineisDica': 'Show or hide (Ctrl+\\ toggles both panels)',
     'app.design': 'Design',
     'tbl.dados': 'Data',
@@ -2785,6 +3257,15 @@ const I18N = {
     'ui.zoom': 'Zoom',
     'app.anterior': 'Previous',
     'app.proxima': 'Next',
+    'pv.painel': 'Panel',
+    'pv.buscar': 'Find',
+    'pv.proximo': 'Next match',
+    'pv.imprimir': 'Print',
+    'pv.exportar': 'Export…',
+    'pv.miniaturas': 'Pages',
+    'pv.estrutura': 'Outline',
+    'pv.naoEncontrado': 'Not found: {0}',
+    'pv.erro': 'Print or export failed: {0}',
     'app.scriptDoRelatorio': 'Report script (PascalScript)',
   },
 };
@@ -2813,25 +3294,28 @@ function setLang(l) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { I18N, t, setLang, OBJ_KINDS_ALL, CONTROL_KINDS_ALL, RAW_BAND, ctlAll, ctlFind, rawClass, EXTRA_KEYS, dropExtra, propSnap, dropChanged, gradientCss, rtfText, paperPreset, setOrientation, setPaper, PAPERS, GRADIENTS, OBJ_KINDS, newPage, alignObjs, distributeObjs, sameSize, zOrder, pasteObjs, allNames, sqlParams, buildSql, masterCandidates, ZOOMS, newDefaultReport, newBlankReport, normalizeReport, serialize, makeObject, makeBand, insertBand, uniqueName, snap, contentWidth, exprField, exprVar, exprFunc, exprCaret, FR3_FUNCS, FORMAT_PRESETS, BAND_ORDER, SINGLE_BANDS, CONTROL_KINDS, CONTROL_EVENTS, DIALOG_EVENTS, DEFAULT_SCRIPT, newDialogPage, procIndex, makeControl, placeControl, resizeControl, insertProcedure, highlightPas, parseSample, sampleText, genSample, fieldKind, formatValue, detailRows, runReport, wizardPage, memo, runFull, makeRuntime, prepRun, runDialog, bgrHex, hexBgr, xval, REPORT_EVENTS, BAND_EVENTS, PAGE_EVENTS, EVENT_NAMES };
+  module.exports = { buildConn, DB_TYPES, guidesOf, setGuides, snapGuide, I18N, t, setLang, OBJ_KINDS_ALL, CONTROL_KINDS_ALL, RAW_BAND, ctlAll, ctlFind, rawClass, EXTRA_KEYS, dropExtra, propSnap, dropChanged, gradientCss, rtfText, paperPreset, setOrientation, setPaper, PAPERS, GRADIENTS, OBJ_KINDS, newPage, alignObjs, distributeObjs, sameSize, zOrder, pasteObjs, allNames, sqlParams, buildSql, masterCandidates, ZOOMS, newDefaultReport, newBlankReport, normalizeReport, serialize, makeObject, makeBand, insertBand, uniqueName, snap, contentWidth, exprField, exprVar, exprFunc, exprCaret, FR3_FUNCS, FORMAT_PRESETS, BAND_ORDER, SINGLE_BANDS, CONTROL_KINDS, CONTROL_EVENTS, DIALOG_EVENTS, DEFAULT_SCRIPT, newDialogPage, procIndex, makeControl, placeControl, resizeControl, insertProcedure, highlightPas, parseSample, sampleText, genSample, fieldKind, formatValue, detailRows, runReport, wizardPage, memo, runFull, makeRuntime, prepRun, runDialog, bgrHex, hexBgr, xval, REPORT_EVENTS, BAND_EVENTS, PAGE_EVENTS, EVENT_NAMES };
 }
 
 // ---------- interface ----------
 if (typeof document !== 'undefined') {
   let report;
   let sel = { band: null, obj: null, objs: [], ctl: null };
-  let pageMenu = false;
   let tab = 'design';
   let dsIndex = 0;
   let editing = null;
   let dragData = null;
   let areaEls = [];
+  const objNode = new Map(), ctlNode = new Map(), tabSel = new Map();
   let pg = 0;
   let zoom = 1;
   let styleIdx = 0;
   let clip = null;
   let hist = { stack: [], i: -1 };
   let histTimer = null;
+  // arquivo atual: caminho do .fr3 (só no app; null = nunca salvo) e a foto gravada nele
+  let caminho = null, salvo = null, rascTimer = null, rascOn = false;
+  const DESKTOP = !!window.__ofrTake;
   let pending = false;
   let typing = false;
 
@@ -2868,6 +3352,8 @@ if (typeof document !== 'undefined') {
   };
   const bandOf = o => curPage().bands.find(b => b.objects.includes(o)) || ((curPage().rawObjects || []).includes(o) ? rawBand() : undefined);
   const isSel = o => sel.objs.includes(o);
+  // y da banda no relatório (soma das alturas anteriores): referência das guias horizontais
+  const bandTop = b => { let y = 0; for (const x of curPage().bands) { if (x === b) break; y += x.height; } return y; };
   const selObjs = () => sel.objs.filter(o => bandOf(o));
   // seleção simples; sel.objs guarda as referências (a última é a principal: sel.obj)
   function setSel(band, obj) {
@@ -2884,6 +3370,25 @@ if (typeof document !== 'undefined') {
   function updateHist() {
     $('btn-undo').disabled = hist.i <= 0 && !pending;
     $('btn-redo').disabled = hist.i >= hist.stack.length - 1;
+    estadoArquivo();
+  }
+  const nomeAtual = () => (caminho ? caminho.split(/[\\/]/).pop() : report.name || t('app.semTitulo'));
+  const sujo = () => { flushSnap(); return hist.stack[hist.i] !== salvo; };
+  function marcaSalvo(c) {
+    caminho = c;
+    salvo = hist.stack[hist.i];
+    estadoArquivo();
+  }
+  // título da janela com • enquanto há alteração; o rascunho é gravado 2 s depois da última
+  function estadoArquivo() {
+    const s = hist.stack[hist.i] !== salvo;
+    document.title = (s ? '• ' : '') + nomeAtual() + ' — Open Fast Report';
+    if (!DESKTOP || !rascOn) return;
+    clearTimeout(rascTimer);
+    rascTimer = setTimeout(() => {
+      const body = s ? JSON.stringify({ caminho, quando: Date.now(), relatorio: hist.stack[hist.i] }) : '';
+      fetch('/api/rascunho?op=' + (s ? 'gravar' : 'apagar'), { method: 'POST', body }).catch(() => {});
+    }, s ? 2000 : 0);
   }
   function resetHist() {
     clearTimeout(histTimer);
@@ -3090,8 +3595,9 @@ if (typeof document !== 'undefined') {
       if (!moved && Math.hypot(dx, dy) * zoom < 3) return;
       moved = true;
       placeControl(c, p, s.l + dx, s.t + dy);
-      renderCanvas();
-    }, () => { if (moved) { changed(); renderProps(); } });
+      const el = ctlNode.get(c);
+      if (el) { el.style.left = c.left + 'px'; el.style.top = c.top + 'px'; }
+    }, () => { if (moved) { changed(); renderCanvas(); renderProps(); } });
   }
 
   function startResizeCtl(ev, c, hnd) {
@@ -3099,8 +3605,9 @@ if (typeof document !== 'undefined') {
     const p = ctlFind(curPage(), c.name).parent || curPage(), s = { x: ev.clientX, y: ev.clientY, l: c.left, t: c.top, r: c.left + c.width, b: c.top + c.height };
     track(e => {
       resizeControl(c, p, hnd, s, (e.clientX - s.x) / zoom, (e.clientY - s.y) / zoom);
-      renderCanvas();
-    }, () => { changed(); renderProps(); });
+      const el = ctlNode.get(c);
+      if (el) Object.assign(el.style, { left: c.left + 'px', top: c.top + 'px', width: c.width + 'px', height: c.height + 'px' }); else renderCanvas();
+    }, () => { changed(); renderCanvas(); renderProps(); });
   }
 
   // ----- clipboard interno -----
@@ -3155,7 +3662,6 @@ if (typeof document !== 'undefined') {
     renderProps();
   }
   function addPage(kind) {
-    pageMenu = false;
     report.pages.push(kind === 'Dialog' ? newDialogPage(report) : newPage(report, curPage()));
     changed();
     switchPage(report.pages.length - 1);
@@ -3175,10 +3681,10 @@ if (typeof document !== 'undefined') {
     report.pages.forEach((p, i) => box.append(h('div', { class: 'ptab' + (i === pg ? ' selected' : '') },
       h('button', { type: 'button', class: 'ptab-name', onclick: () => (i === pg ? select(null, null) : switchPage(i)) }, p.name),
       report.pages.length > 1 ? h('button', { type: 'button', class: 'ptab-x', title: t('ui.removerPagina'), onclick: () => removePage(i) }, '\u00d7') : null)));
-    box.append(h('button', { type: 'button', class: 'ptab-add', title: t('ui.novaPagina'), onclick: () => { pageMenu = !pageMenu; renderPageBar(); } }, '+'));
-    if (pageMenu) box.append(
-      h('button', { type: 'button', class: 'ptab-add', title: t('ui.paginaDeRelatorio'), onclick: () => addPage('Report') }, t('err.relatorio')),
-      h('button', { type: 'button', class: 'ptab-add', title: t('ui.paginaDeDialogo'), onclick: () => addPage('Dialog') }, t('ui.dialogo')));
+    box.append(h('details', { class: 'menu ptab-new' }, h('summary', { title: t('ui.novaPagina') }, '+'),
+      h('div', { class: 'menu-list left' },
+        h('button', { type: 'button', title: t('ui.paginaDeRelatorio'), onclick: () => addPage('Report') }, t('err.relatorio')),
+        h('button', { type: 'button', title: t('ui.paginaDeDialogo'), onclick: () => addPage('Dialog') }, t('ui.dialogo')))));
   }
 
   // ----- alinhamento e ordem -----
@@ -3218,10 +3724,23 @@ if (typeof document !== 'undefined') {
   }
 
   // ----- zoom e réguas -----
-  function setZoom(z) {
+  // at = ponto da tela que fica parado; sem ele, o centro da área visível
+  function setZoom(z, at) {
+    if (!(z > 0) || z === zoom) return;
+    const cv = $('canvas'), cr = cv.getBoundingClientRect(), pr = $('page').getBoundingClientRect();
+    const px = at ? at.x : cr.left + cv.clientWidth / 2, py = at ? at.y : cr.top + cv.clientHeight / 2;
+    const ux = (px - pr.left) / zoom, uy = (py - pr.top) / zoom;
     zoom = z;
     $('zoom').value = String(z);
     renderCanvas();
+    const p2 = $('page').getBoundingClientRect();
+    cv.scrollLeft += p2.left + ux * z - px;
+    cv.scrollTop += p2.top + uy * z - py;
+    renderRulers();
+  }
+  function zoomStep(dir, at) {
+    const i = ZOOMS.indexOf(zoom);
+    setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.indexOf(1) : i) + dir))], at);
   }
 
   function rulerSvg(w, hh, segs, vert) {
@@ -3243,6 +3762,7 @@ if (typeof document !== 'undefined') {
   }
 
   function renderRulers() {
+    document.body.classList.toggle('pg-dialog', curPage().kind === 'Dialog');
     if (curPage().kind === 'Dialog') { $('ruler-h').innerHTML = ''; $('ruler-v').innerHTML = ''; return; }
     const cv = $('canvas');
     const W = cv.clientWidth || 0, H = cv.clientHeight || 0;
@@ -3250,6 +3770,105 @@ if (typeof document !== 'undefined') {
     const pr = $('page').getBoundingClientRect();
     $('ruler-h').innerHTML = rulerSvg(W, 20, [{ o: pr.left - hb.left, len: Math.floor(contentWidth(curPage()) / PX_PER_MM) }], false);
     $('ruler-v').innerHTML = rulerSvg(20, H, areaEls.map(a => ({ o: a.el.getBoundingClientRect().top - vb.top, len: Math.floor(a.band.height / PX_PER_MM) })), true);
+  }
+
+  // ----- linhas-guia: nascem na régua, voltam à régua para sair -----
+  // V: x da página; H: y do relatório (alturas das bandas somadas), levado à tela pela área de cada banda
+  function guideDom(ax, v) {
+    if (ax === 'V' || !areaEls.length) return v;
+    const pr = $('page').getBoundingClientRect();
+    let cum = 0;
+    for (const a of areaEls) {
+      if (v < cum + a.band.height) return (a.el.getBoundingClientRect().top - pr.top) / zoom + v - cum;
+      cum += a.band.height;
+    }
+    const l = areaEls[areaEls.length - 1];
+    return (l.el.getBoundingClientRect().top - pr.top) / zoom + l.band.height + v - cum;
+  }
+  function guideAt(ax, e) {
+    const pr = $('page').getBoundingClientRect();
+    if (ax === 'V') return (e.clientX - pr.left) / zoom;
+    let cum = 0, last = null;
+    for (const a of areaEls) {
+      const r = a.el.getBoundingClientRect();
+      if (e.clientY < r.bottom) return cum + Math.max(0, (e.clientY - r.top) / zoom);
+      cum += a.band.height;
+      last = r;
+    }
+    return cum + (e.clientY - (last ? last.bottom : pr.top)) / zoom;
+  }
+  function startGuide(ev, ax, old, el) {
+    ev.preventDefault();
+    const p = curPage();
+    const line = el || h('div', { class: 'guide guide-' + ax });
+    if (!el) $('page').append(line);
+    let v = old;
+    const out = e => {
+      const r = (ax === 'V' ? $('ruler-h') : $('ruler-v')).getBoundingClientRect();
+      return ax === 'V' ? e.clientY < r.bottom : e.clientX < r.right;
+    };
+    const place = e => {
+      v = Math.max(0, Math.round(guideAt(ax, e)));
+      line.style[ax === 'V' ? 'left' : 'top'] = guideDom(ax, v) + 'px';
+      line.classList.toggle('out', out(e));
+    };
+    place(ev);
+    track(place, e => {
+      const list = guidesOf(p, ax).filter(g => g !== old);
+      if (!out(e) && !list.includes(v)) list.push(v);
+      setGuides(p, ax, list.sort((a, b) => a - b));
+      changed();
+      renderCanvas();
+    });
+  }
+  function renderGuides() {
+    ['H', 'V'].forEach(ax => guidesOf(curPage(), ax).forEach(g => {
+      const el = h('div', { class: 'guide guide-' + ax, title: t('ui.guiaDica') });
+      el.style[ax === 'V' ? 'left' : 'top'] = guideDom(ax, g) + 'px';
+      el.addEventListener('pointerdown', ev => { if (ev.button === 0) startGuide(ev, ax, g, el); });
+      $('page').append(el);
+    }));
+  }
+
+  // ----- barras de Texto e Moldura: valem para todos os objetos selecionados, um passo de desfazer por clique -----
+  function applyFmt(fn) {
+    const os = selObjs().filter(o => o.kind !== 'Raw');
+    if (!os.length) return;
+    os.forEach(fn);
+    changed();
+    renderCanvas();
+    renderProps();
+  }
+  function renderFmtbar() {
+    const bar = $('fmtbar');
+    bar.textContent = '';
+    const os = selObjs().filter(o => o.kind !== 'Raw');
+    bar.hidden = !os.length || curPage().kind === 'Dialog';
+    if (bar.hidden) return;
+    const o = os[os.length - 1];
+    const btn = (label, on, fn) => h('button', { type: 'button', class: 'fmt-btn' + (on ? ' on' : ''), title: t(label), onclick: fn }, t(label));
+    const color = (title, val, fn) => h('input', { type: 'color', class: 'fmt-color', title: t(title), value: val, onchange: e => applyFmt(x => fn(x, e.target.value)) });
+    const flag = (label, k) => btn(label, o.font[k], () => { const v = !o.font[k]; applyFmt(x => { x.font[k] = v; }); });
+    const side = (label, k) => btn(label, o.border.lines[k], () => { const v = !os.every(x => x.border.lines[k]); applyFmt(x => { x.border.lines[k] = v; }); });
+    const sides = (label, v) => btn(label, false, () => applyFmt(x => { Object.keys(x.border.lines).forEach(k => { x.border.lines[k] = v; }); }));
+    const fonts = FONTS.includes(o.font.name) ? FONTS : FONTS.concat(o.font.name);
+    bar.append(
+      h('span', { class: 'fmt-group' }, h('b', null, t('fmt.texto')),
+        selectEl(fonts.map(f => [f, f]), o.font.name, v => applyFmt(x => { x.font.name = v; })),
+        h('input', { type: 'number', class: 'fmt-size', min: 1, max: 200, step: 1, title: t('fmt.tamanho'), value: o.font.size, onchange: e => { const v = Number(e.target.value); if (v >= 1) applyFmt(x => { x.font.size = v; }); } }),
+        flag('fmt.negrito', 'bold'), flag('fmt.italico', 'italic'), flag('fmt.sublinhado', 'underline'),
+        color('fmt.corFonte', o.font.color, (x, v) => { x.font.color = v; }),
+        ['Left', 'Center', 'Right', 'Justify'].map((a, i) => btn(['fmt.esq', 'fmt.cen', 'fmt.dir', 'fmt.just'][i], o.align === a, () => applyFmt(x => { x.align = a; }))),
+        ['Top', 'Center', 'Bottom'].map((a, i) => btn(['fmt.topo', 'fmt.meio', 'fmt.base'][i], o.valign === a, () => applyFmt(x => { x.valign = a; })))),
+      h('span', { class: 'fmt-group' }, h('b', null, t('fmt.moldura')),
+        side('fmt.bCima', 'top'), side('fmt.bBaixo', 'bottom'), side('fmt.bEsq', 'left'), side('fmt.bDir', 'right'),
+        sides('fmt.bTodas', true), sides('fmt.bNenhuma', false),
+        color('fmt.corBorda', o.border.color, (x, v) => { x.border.color = v; }),
+        selectEl([0.5, 1, 2, 3, 4].map(w => [String(w), String(w)]).concat([[String(o.border.width), String(o.border.width)]]).filter((a, i, l) => l.findIndex(b => b[0] === a[0]) === i), String(o.border.width), v => applyFmt(x => { x.border.width = Number(v); })),
+        selectEl(BORDER_STYLES, o.border.style, v => applyFmt(x => { x.border.style = v; })),
+        btn('fmt.sombra', o.shadow > 0, () => { const v = os.every(x => x.shadow > 0) ? 0 : 4; applyFmt(x => { x.shadow = v; }); }),
+        color('fmt.preench', o.fill || '#ffffff', (x, v) => { x.fill = v; }),
+        btn('fmt.semPreench', !o.fill, () => applyFmt(x => { x.fill = null; }))));
   }
 
   // ----- árvore do relatório -----
@@ -3297,8 +3916,12 @@ if (typeof document !== 'undefined') {
       const dy = (e.clientY - s.y) / zoom;
       if (!moved && Math.hypot(dx, dy) * zoom < 3) return;
       if (!moved) { moved = true; $('canvas').classList.add('dragging'); }
-      items.forEach(it => { it.o.left = Math.max(0, snap(it.left + dx)); it.o.top = snap(it.top + dy); });
-      renderCanvas();
+      items.forEach(it => {
+        it.o.left = Math.max(0, multi ? snap(it.left + dx) : snapGuide(it.left + dx, it.o.width, guidesOf(curPage(), 'V'), 0));
+        it.o.top = multi ? snap(it.top + dy) : snapGuide(it.top + dy, it.o.height, guidesOf(curPage(), 'H'), bandTop(b));
+        const el = objNode.get(it.o);
+        if (el) { el.style.left = it.o.left + 'px'; el.style.top = it.o.top + 'px'; }
+      });
     }, e => {
       $('canvas').classList.remove('dragging');
       if (!moved) { if (multi) select(b.name, o.name); return; }
@@ -3321,11 +3944,13 @@ if (typeof document !== 'undefined') {
     });
   }
 
-  // retângulo de seleção em área vazia de banda; Shift soma à seleção atual
-  function startMarquee(ev, b) {
+  // retângulo de seleção: área vazia de banda, ou Ctrl+arrasto de qualquer ponto; Shift/Ctrl somam à seleção
+  // Ctrl+clique sem arrastar num objeto (o) liga/desliga ele na seleção
+  function startMarquee(ev, b, o) {
     ev.preventDefault();
-    const base = ev.shiftKey ? sel.objs.slice() : [];
-    if (!ev.shiftKey) select(b.name, null);
+    const add = ev.shiftKey || ev.ctrlKey || ev.metaKey;
+    const base = add ? sel.objs.slice() : [];
+    if (!add) select(b.name, null);
     const page = $('page');
     const box = h('div', { class: 'marquee' });
     const x0 = ev.clientX, y0 = ev.clientY;
@@ -3341,7 +3966,7 @@ if (typeof document !== 'undefined') {
       box.style.height = (rc.b - rc.t) / zoom + 'px';
     }, () => {
       box.remove();
-      if (!rc) return;
+      if (!rc) { if (o) toggleSel(o); return; }
       const hits = base;
       areaEls.forEach(a => {
         const ar = a.el.getBoundingClientRect();
@@ -3366,15 +3991,17 @@ if (typeof document !== 'undefined') {
       const dx = (e.clientX - s.x) / zoom;
       const dy = (e.clientY - s.y) / zoom;
       let l = s.l, t = s.t, r = s.r, bt = s.b;
-      if (hnd.includes('w')) l = Math.max(0, snap(s.l + dx));
-      if (hnd.includes('e')) r = snap(s.r + dx);
-      if (hnd.includes('n')) t = snap(s.t + dy);
-      if (hnd.includes('s')) bt = snap(s.b + dy);
+      const gv = guidesOf(curPage(), 'V'), gh = guidesOf(curPage(), 'H'), bt0 = bandTop(b);
+      if (hnd.includes('w')) l = Math.max(0, snapGuide(s.l + dx, 0, gv, 0));
+      if (hnd.includes('e')) r = snapGuide(s.r + dx, 0, gv, 0);
+      if (hnd.includes('n')) t = snapGuide(s.t + dy, 0, gh, bt0);
+      if (hnd.includes('s')) bt = snapGuide(s.b + dy, 0, gh, bt0);
       if (r - l < GRID) { if (hnd.includes('w')) l = r - GRID; else r = l + GRID; }
       if (bt - t < minH) { if (hnd.includes('n')) t = bt - minH; else bt = t + minH; }
       Object.assign(o, { left: l, top: Math.max(0, t), width: r - l, height: bt - Math.max(0, t) });
-      renderCanvas();
-    }, () => { changed(); renderProps(); });
+      const el = objNode.get(o);
+      if (el && el.isConnected) el.replaceWith(objEl(b, o)); else renderCanvas();
+    }, () => { changed(); renderCanvas(); renderProps(); });
   }
 
   function startBandResize(ev, b) {
@@ -3440,6 +4067,7 @@ if (typeof document !== 'undefined') {
   function objEl(b, o) {
     const selected = isSel(o);
     const e = h('div', { class: 'obj ' + o.kind.toLowerCase() + (o.kind === 'SysMemo' ? ' memo' : '') + (o.visible ? '' : ' off') + (selected ? ' selected' : '') });
+    objNode.set(o, e);
     e.style.left = o.left + 'px';
     e.style.top = o.top + 'px';
     e.style.width = o.width + 'px';
@@ -3525,10 +4153,15 @@ if (typeof document !== 'undefined') {
       box.style.fontSize = Math.max(8, Math.min(o.width, o.height) * 0.8) + 'px';
       e.append(box);
     } else if (o.kind === 'Barcode') {
-      e.append(h('div', { class: 'bc-bars' }), o.showText ? h('div', { class: 'bc-text' }, o.text) : null);
+      const bc = OJ.barcodeHtml(o.barType, o.text, o.showText);
+      if (bc) e.innerHTML = bc;
+      else e.append(h('div', { class: 'bc-bars' }), o.showText ? h('div', { class: 'bc-text' }, o.text) : null);
     } else if (o.kind === 'Rich') {
       Object.assign(e.style, { fontFamily: '"' + o.font.name + '", sans-serif', fontSize: o.font.size + 'pt', color: o.font.color });
-      e.textContent = rtfText(o.text);
+      e.innerHTML = OJ.rtfHtml(o.text);
+    } else if (o.kind === 'Raw' && rawClass(o) === 'TfrxChartView') {
+      e.style.background = '#fff';
+      e.innerHTML = chartSvgFor(o, o.width, o.height);
     } else if (o.kind === 'Raw') {
       e.append(h('span', { class: 'raw-cls' }, rawClass(o)), h('span', { class: 'raw-name' }, o.name));
     } else if (o.kind === 'SubReport') {
@@ -3539,8 +4172,10 @@ if (typeof document !== 'undefined') {
       e.append(h('div', { class: 'cx-grid' }, cells.flat().map((t, i) => h('div', { class: i < 3 || i % 3 === 0 ? 'cx-head' : null }, t))));
     }
     if (selected && sel.objs.length === 1) ['nw', 'ne', 'sw', 'se'].forEach(k => e.append(h('div', { class: 'handle', 'data-h': k })));
+    edges(e, o.kind === 'Line' && !o.height ? ['e', 'w'] : o.kind === 'Line' && !o.width ? ['n', 's'] : null);
     e.addEventListener('pointerdown', ev => {
       if (ev.button !== 0) return;
+      if ((ev.ctrlKey || ev.metaKey) && !b.virtual) { ev.stopPropagation(); startMarquee(ev, b, o); return; }
       const hnd = ev.target.getAttribute && ev.target.getAttribute('data-h');
       if (hnd) startResize(ev, b, o, hnd);
       else if (ev.shiftKey) { ev.preventDefault(); toggleSel(o); }
@@ -3549,30 +4184,68 @@ if (typeof document !== 'undefined') {
     return e;
   }
 
+  // faixas invisíveis nas bordas e cantos: arrastar redimensiona, mesmo sem selecionar
+  function edges(e, only) {
+    (only || ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']).forEach(k => e.append(h('div', { class: 'edge', 'data-h': k })));
+  }
+
+  // el aceita soltar controle da paleta; parent recebe o filho
+  function acceptDrop(el, parent) {
+    el.addEventListener('dragover', ev => { ev.preventDefault(); ev.stopPropagation(); ev.dataTransfer.dropEffect = 'copy'; });
+    el.addEventListener('drop', ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const d = dragData;
+      dragData = null;
+      if (!d || d.t !== 'ctl') return;
+      const rc = el.getBoundingClientRect();
+      addControl(d.kind, (ev.clientX - rc.left) / zoom - el.clientLeft, (ev.clientY - rc.top) / zoom - el.clientTop, parent);
+    });
+  }
+
+  // aparência básica dos controles que o FR3 grava como componente: o que dá para reconhecer sem rodar
+  function ctlDraw(e, c, ty) {
+    const txt = s => h('span', { class: 'ctl-text' }, s), items = (xval(c, 'Items.Text') || '').split(/\r?\n/).filter(Boolean);
+    if (ty === 'Memo') e.append(txt((xval(c, 'Lines.Text') ?? xval(c, 'Text') ?? '').replace(/\r\n/g, '\n')));
+    else if (ty === 'RadioButton') e.append(h('span', { class: 'ctl-radio' }, xbool(c, 'Checked', false) ? '●' : ''), txt(c.caption));
+    else if (ty === 'ListBox') items.forEach(s => e.append(h('div', { class: 'ctl-item' }, s)));
+    else if (ty === 'CheckListBox') items.forEach(s => e.append(h('div', { class: 'ctl-item' }, h('span', { class: 'ctl-box' }), s)));
+    else if (ty === 'Panel' || ty === 'SpeedButton') e.append(txt(c.caption));
+    else if (ty === 'Image') { const u = pngUrl(xval(c, 'Picture.PropData') || ''); e.append(u ? h('img', { src: u, draggable: false }) : txt('▣')); }
+    else if (ty === 'Bevel') { const b = h('div', { class: 'bevel-in' }); Object.assign(b.style, bevelCss(c)); e.append(b); }
+    else if (ty === 'MaskEdit') e.append(txt(xval(c, 'EditMask') ? maskFill(maskParse(xval(c, 'EditMask')), xval(c, 'Text') ?? c.text) : xval(c, 'Text') ?? c.text));
+    else if (ty === 'TimeEdit') e.append(txt(PAS.fmtDateTime('hh:nn:ss', xnum(c, 'Time', 0))), h('span', { class: 'ctl-arrow' }, '▴▾'));
+    else if (ty === 'DBLookup') e.append(txt(xval(c, 'KeyValue') || ''), h('span', { class: 'ctl-arrow' }, '▾'));
+    else if (ty === 'PageControl') {
+      const sh = c.children || [], tabs = h('div', { class: 'ctl-tabs' }), body = h('div', { class: 'ctl-sheet' });
+      const show = i => {
+        tabSel.set(c.name, i);
+        [...tabs.children].forEach((x, k) => x.classList.toggle('on', k === i));
+        body.textContent = '';
+        if (sh[i]) (sh[i].children || []).forEach(k => body.append(ctlEl(k)));
+      };
+      sh.forEach((k, i) => tabs.append(h('span', { class: 'ctl-tab', onclick: () => show(i) }, k.caption || k.name)));
+      if (sh.length) { const i = Math.min(tabSel.get(c.name) ?? Math.round(xnum(c, 'ActivePageIndex', 0)), sh.length - 1); show(Math.max(i, 0)); acceptDrop(body, { get children() { return sh[tabSel.get(c.name)].children || (sh[tabSel.get(c.name)].children = []); }, get width() { return sh[tabSel.get(c.name)].width; }, get height() { return sh[tabSel.get(c.name)].height; } }); }
+      e.append(tabs, body);
+    }
+  }
+
   function ctlEl(c) {
     const selected = sel.ctl === c.name;
-    const e = h('div', { class: 'ctl ' + c.kind.toLowerCase() + (selected ? ' selected' : '') });
+    const ty = ctlType(c), e = h('div', { class: 'ctl ' + (ty || c.kind).toLowerCase() + (selected ? ' selected' : '') });
+    ctlNode.set(c, e);
     Object.assign(e.style, { left: c.left + 'px', top: c.top + 'px', width: c.width + 'px', height: c.height + 'px' });
-    if (c.kind === 'CheckBox') e.append(h('span', { class: 'ctl-box' }, c.checked ? '\u2713' : ''), h('span', { class: 'ctl-text' }, c.caption));
+    if (ty && ty !== 'TabSheet') ctlDraw(e, c, ty);
+    else if (c.kind === 'CheckBox') e.append(h('span', { class: 'ctl-box' }, c.checked ? '\u2713' : ''), h('span', { class: 'ctl-text' }, c.caption));
     else if (c.kind === 'ComboBox') e.append(h('span', { class: 'ctl-text' }, c.text || c.items[0] || ''), h('span', { class: 'ctl-arrow' }, '\u25be'));
     else if (c.kind === 'DateEdit') e.append(h('span', { class: 'ctl-text' }, c.text), h('span', { class: 'ctl-arrow' }, '\u25a4'));
     else if (c.kind === 'GroupBox') e.append(h('span', { class: 'ctl-legend' }, c.caption));
-    else if (c.kind === 'Custom') e.append(h('span', { class: 'ctl-cls' }, c.class || 'Custom'), h('span', { class: 'ctl-text' }, c.caption));
+    else if (c.kind === 'Custom') e.append(h('span', { class: 'ctl-cls', title: c.class }, ctlClsLabel(c)), h('span', { class: 'ctl-text' }, c.caption));
     else e.append(h('span', { class: 'ctl-text' }, c.kind === 'Edit' ? c.text : c.caption));
-    (c.children || []).forEach(k => e.append(ctlEl(k)));
-    if (c.kind === 'GroupBox') {
-      e.addEventListener('dragover', ev => { ev.preventDefault(); ev.stopPropagation(); ev.dataTransfer.dropEffect = 'copy'; });
-      e.addEventListener('drop', ev => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const d = dragData;
-        dragData = null;
-        if (!d || d.t !== 'ctl') return;
-        const rc = e.getBoundingClientRect();
-        addControl(d.kind, (ev.clientX - rc.left) / zoom - e.clientLeft, (ev.clientY - rc.top) / zoom - e.clientTop, c);
-      });
-    }
+    if (ty !== 'PageControl') (c.children || []).forEach(k => e.append(ctlEl(k)));
+    if (isBox(c)) acceptDrop(e, c);
     if (selected) ['nw', 'ne', 'sw', 'se'].forEach(k => e.append(h('div', { class: 'handle', 'data-h': k })));
+    edges(e);
     e.addEventListener('pointerdown', ev => {
       if (ev.button !== 0) return;
       ev.stopPropagation();
@@ -3604,13 +4277,14 @@ if (typeof document !== 'undefined') {
     const page = $('page');
     page.textContent = '';
     const p = curPage();
-    page.style.zoom = String(zoom);
     if (p.kind === 'Dialog') {
       page.className = 'dialog';
       Object.assign(page.style, { width: p.width + 'px', minHeight: '', backgroundImage: '', backgroundPosition: '' });
       areaEls = [];
       renderDialog(p);
+      fitPage();
       renderRulers();
+      renderFmtbar();
       return;
     }
     page.className = '';
@@ -3641,7 +4315,16 @@ if (typeof document !== 'undefined') {
       p.rawObjects.forEach(o => layer.append(objEl(vb, o)));
       page.append(layer);
     }
+    fitPage();
+    renderGuides();
     renderRulers();
+    renderFmtbar();
+  }
+  // Servo ignora a propriedade CSS zoom: escala com transform e dá à caixa o tamanho visual
+  function fitPage() {
+    const page = $('page');
+    page.style.transform = zoom === 1 ? '' : 'scale(' + zoom + ')';
+    Object.assign($('page-box').style, { width: page.offsetWidth * zoom + 'px', height: page.offsetHeight * zoom + 'px' });
   }
 
   // ----- coluna esquerda -----
@@ -3938,7 +4621,16 @@ if (typeof document !== 'undefined') {
     oninput: e => { obj[key] = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); edited(); },
   }));
 
-  const styleRow = o => row('Style', selectEl([['', '(nenhum)']].concat(report.styles.map(x => [x.name, x.name])), o.style, v => { o.style = v || null; edited(); }));
+  // escolher o estilo copia fonte, preenchimento e moldura para o objeto, como o designer do FR
+  const aplicaStyle = (o, nome) => {
+    o.style = nome || null;
+    const s = report.styles.find(x => x.name === nome);
+    if (!s) return;
+    if (s.font) o.font = Object.assign({}, o.font, s.font);
+    if (s.fill) o.fill = s.fill;
+    if (s.border) o.border = JSON.parse(JSON.stringify(s.border));
+  };
+  const styleRow = o => row('Style', selectEl([['', '(nenhum)']].concat(report.styles.map(x => [x.name, x.name])), o.style, v => { aplicaStyle(o, v); edited(); renderProps(); }));
 
   // eventos NomeEvento → procedure; as linhas ficam na closure para aceitar linha ainda vazia
   function eventsEditor(target, names) {
@@ -3953,8 +4645,7 @@ if (typeof document !== 'undefined') {
     const fill = () => {
       box.textContent = '';
       rows.forEach((r, i) => box.append(h('div', { class: 'ev-row' },
-        h('input', { type: 'text', list: 'events-' + names.length, value: r[0], placeholder: t('props.evento'), spellcheck: false, oninput: e => { r[0] = e.target.value; commit(); } }),
-        h('input', { type: 'text', class: 'mono', value: r[1], placeholder: 'Procedure', spellcheck: false, oninput: e => { r[1] = e.target.value; commit(); } }),
+        selectEl(names.concat(names.includes(r[0]) ? [] : [r[0]]).map(n => [n, n]), r[0], v => { if (r[1] === (target.name || 'frxReport1') + r[0]) r[1] = (target.name || 'frxReport1') + v; r[0] = v; fill(); commit(); }),
         h('button', { type: 'button', title: t('props.abreAAba'), onclick: () => openProcedure(r[1].trim()) }, procIndex(report.script, r[1].trim()) >= 0 ? t('props.ir') : t('props.criar')),
         h('button', { type: 'button', class: 'danger', title: t('props.removerEvento'), onclick: () => { rows.splice(i, 1); fill(); commit(); } }, '\u00d7'))));
     };
@@ -3966,7 +4657,7 @@ if (typeof document !== 'undefined') {
       fill();
       commit();
     };
-    return [grp(t('props.eventos')), box, h('datalist', { id: 'events-' + names.length }, names.map(n => h('option', { value: n }))),
+    return [grp(t('props.eventos')), box,
       h('div', { class: 'actions' }, h('button', { type: 'button', onclick: add }, t('props.adicionarEvento')))];
   }
 
@@ -3997,7 +4688,7 @@ if (typeof document !== 'undefined') {
   function pngPicker(label, obj, key) {
     const file = h('input', {
       type: 'file',
-      accept: 'image/png',
+      accept: '.png,.jpg,.jpeg,.gif,.bmp',
       hidden: true,
       onchange: e => {
         const f = e.target.files && e.target.files[0];
@@ -4036,13 +4727,25 @@ if (typeof document !== 'undefined') {
     ];
   }
 
-  function styleEditor() {
+  // diálogo de estilos do relatório; redo redesenha o conteúdo
+  function openStyleDialog() {
+    const dlg = h('dialog', { class: 'expr-dlg' });
+    const close = () => { dlg.close(); dlg.remove(); renderProps(); renderCanvas(); };
+    const draw = () => dlg.replaceChildren(h('h2', null, t('props.gerenciarEstilos')), ...styleEditor(draw),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: close }, t('app.fechar'))));
+    dlg.addEventListener('cancel', () => { dlg.remove(); renderProps(); renderCanvas(); });
+    draw();
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
+  function styleEditor(redo) {
     const ss = report.styles;
     styleIdx = Math.max(0, Math.min(styleIdx, ss.length - 1));
     const st = ss[styleIdx];
     const refs = (from, to) => report.pages.forEach(p => p.bands.forEach(b => b.objects.forEach(x => { if (x.style === from) x.style = to; })));
-    const items = ss.map((x, i) => h('div', { class: 'tree-item' + (i === styleIdx ? ' selected' : ''), onclick: () => { styleIdx = i; renderProps(); } }, x.name));
-    const out = [grp('Styles'), ss.length ? h('div', null, items) : h('p', { class: 'muted' }, t('props.nenhumStyle')),
+    const items = ss.map((x, i) => h('div', { class: 'tree-item' + (i === styleIdx ? ' selected' : ''), onclick: () => { styleIdx = i; redo(); } }, x.name));
+    const out = [ss.length ? h('div', null, items) : h('p', { class: 'muted' }, t('props.nenhumStyle')),
       h('div', { class: 'actions' },
         h('button', { type: 'button', onclick: () => {
           let n = 1;
@@ -4050,14 +4753,13 @@ if (typeof document !== 'undefined') {
           ss.push({ name: 'Style' + n, font: defaultFont(), border: null, fill: null });
           styleIdx = ss.length - 1;
           changed();
-          renderProps();
+          redo();
         } }, t('props.adicionarStyle')),
         h('button', { type: 'button', class: 'danger', disabled: !st, onclick: () => {
           refs(st.name, null);
           ss.splice(styleIdx, 1);
           changed();
-          renderProps();
-          renderCanvas();
+          redo();
         } }, t('props.removerStyle')))];
     if (!st) return out;
     const f = st.font, bd = st.border;
@@ -4079,7 +4781,7 @@ if (typeof document !== 'undefined') {
     out.push(h('div', { class: 'checks' }, h('label', { class: 'check' }, h('input', {
       type: 'checkbox',
       checked: !!f,
-      onchange: e => { st.font = e.target.checked ? defaultFont() : null; edited(); renderProps(); },
+      onchange: e => { st.font = e.target.checked ? defaultFont() : null; edited(); redo(); },
     }), t('props.fonte'))));
     if (f) {
       out.push(
@@ -4093,7 +4795,7 @@ if (typeof document !== 'undefined') {
     out.push(h('div', { class: 'checks' }, h('label', { class: 'check' }, h('input', {
       type: 'checkbox',
       checked: !!bd,
-      onchange: e => { st.border = e.target.checked ? defaultBorder(true) : null; edited(); renderProps(); },
+      onchange: e => { st.border = e.target.checked ? defaultBorder(true) : null; edited(); redo(); },
     }), t('props.borda'))));
     if (bd) {
       out.push(h('div', { class: 'checks' }, BORDER_SIDES.map(x => chk(x[1], bd.lines, x[0]))),
@@ -4124,7 +4826,9 @@ if (typeof document !== 'undefined') {
     return h('div', { class: 'report-opts' }, h('h2', null, t('err.relatorio')),
       rowd(t('props.descricao'), h('textarea', { rows: 3, value: report.description, oninput: e => { report.description = e.target.value; changed(); } })),
       row(t('props.autor'), h('input', { type: 'text', value: report.author, spellcheck: false, oninput: e => { report.author = e.target.value; changed(); } })),
-      ...styleEditor(), ...eventsEditor(report, REPORT_EVENTS), ...extraEditor(report));
+      report.parent ? h('p', { class: 'muted' }, t('props.herdaDe', report.parent)) : null,
+      h('div', { class: 'actions' }, h('button', { type: 'button', onclick: openStyleDialog }, t('props.gerenciarEstilos'))),
+      ...eventsEditor(report, REPORT_EVENTS), ...extraEditor(report));
   }
 
   function dialogProps() {
@@ -4133,17 +4837,17 @@ if (typeof document !== 'undefined') {
       const k = c.kind;
       return [h('h2', null, t(t('props.controle0'), ctlLabel(c).toLowerCase())), nameField(c, 'ctl'),
         numField(t('tbl.esquerda'), c, 'left', 0), numField(t('tbl.topo'), c, 'top', 0), numField(t('ui.largura'), c, 'width', GRID), numField(t('ui.altura'), c, 'height', GRID),
-        k === 'Custom' ? row(t('props.classe'), h('input', { type: 'text', value: c.class || '', readOnly: true })) : null,
-        CAPTION_KINDS.includes(k) ? row('Caption', h('input', { type: 'text', value: c.caption, spellcheck: false, oninput: e => { c.caption = e.target.value; edited(); } })) : null,
-        ['Edit', 'ComboBox', 'DateEdit'].includes(k) ? row('Text', h('input', { type: 'text', value: c.text, spellcheck: false, oninput: e => { c.text = e.target.value; edited(); } })) : null,
-        k === 'Button' || k === 'BitBtn' ? row('ModalResult', selectEl([['0', t('ui.nenhum')], ['1', 'OK'], ['2', 'Cancel']], String(c.modalResult), v => { c.modalResult = parseInt(v, 10); edited(); })) : null,
+        k === 'Custom' ? row(t('props.classe'), h('input', { type: 'text', value: c.class || '', title: c.class || '', readOnly: true })) : null,
+        CAPTION_KINDS.includes(k) ? row(t('props.legenda'), h('input', { type: 'text', value: c.caption, spellcheck: false, oninput: e => { c.caption = e.target.value; edited(); } })) : null,
+        ['Edit', 'ComboBox', 'DateEdit'].includes(k) ? row(t('tbl.texto'), h('input', { type: 'text', value: c.text, spellcheck: false, oninput: e => { c.text = e.target.value; edited(); } })) : null,
+        k === 'Button' || k === 'BitBtn' ? row(t('props.resultado'), selectEl([['0', t('ui.nenhum')], ['1', 'OK'], ['2', 'Cancel']], String(c.modalResult), v => { c.modalResult = parseInt(v, 10); edited(); })) : null,
         k === 'ComboBox' ? rowd(t('props.itens'), h('textarea', { rows: 5, spellcheck: false, value: c.items.join('\n'), oninput: e => { c.items = e.target.value.split('\n').filter(x => x !== ''); edited(); } })) : null,
         k === 'CheckBox' ? h('div', { class: 'checks' }, chk(t('props.marcada'), c, 'checked')) : null,
         ...eventsEditor(c, CONTROL_EVENTS), ...extraEditor(c),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeControl(c) }, t('props.removerControle')))];
     }
     return [h('h2', null, t('props.paginaDeDialogo')), nameField(p, 'page'),
-      row('Caption', h('input', { type: 'text', value: p.caption, spellcheck: false, oninput: e => { p.caption = e.target.value; edited(); } })),
+      row(t('props.legenda'), h('input', { type: 'text', value: p.caption, spellcheck: false, oninput: e => { p.caption = e.target.value; edited(); } })),
       numField(t('ui.largura'), p, 'width', 40), numField(t('ui.altura'), p, 'height', 40),
       ...eventsEditor(p, DIALOG_EVENTS), ...extraEditor(p),
       report.pages.length > 1 ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removePage(pg) }, t('ui.removerPagina'))) : null,
@@ -4156,20 +4860,59 @@ if (typeof document !== 'undefined') {
     if (selObjs().length < 2) foldGroups($('props'));
   }
 
+  // campos que valem para todos os selecionados; valor diferente entre eles aparece vazio
+  function multiProps(os) {
+    const same = get => { const v = get(os[0]); return os.every(x => get(x) === v) ? v : null; };
+    const all = (f, ok) => { os.filter(ok || (() => true)).forEach(f); edited(); };
+    const num = (label, key, min) => row(label, h('input', { type: 'number', step: 1, value: same(o => o[key]) ?? '', placeholder: '\u2014',
+      oninput: e => { const v = parseFloat(e.target.value); if (!isNaN(v)) all(o => { o[key] = round5(Math.max(min, v)); }); } }));
+    const box = (label, get, set, ok) => {
+      const v = same(get);
+      const i = h('input', { type: 'checkbox', checked: v === true, onchange: e => all(o => set(o, e.target.checked), ok) });
+      i.indeterminate = v == null;
+      return h('label', { class: 'check' }, i, label);
+    };
+    const out = [num(t('tbl.esquerda'), 'left', 0), num(t('tbl.topo'), 'top', 0), num(t('ui.largura'), 'width', GRID), num(t('ui.altura'), 'height', 0),
+      h('div', { class: 'checks' }, box(t('props.visivel'), o => !!o.visible, (o, v) => { o.visible = v; }))];
+    const memos = os.filter(o => o.font);
+    if (memos.length === os.length) {
+      const f = g => same(o => g(o.font));
+      const st = k => box(t('props.' + k[1]), o => !!(o.font && o.font[k[0]]), (o, v) => { o.font[k[0]] = v; }, o => o.font);
+      out.push(grp(t('props.fonte')),
+        row(t('props.fonte'), h('input', { type: 'text', value: f(x => x.name) ?? '', placeholder: '\u2014', list: 'fonts', oninput: e => { if (e.target.value) all(o => { o.font.name = e.target.value; }); } })),
+        h('datalist', { id: 'fonts' }, FONTS.map(n => h('option', { value: n }))),
+        row(t('props.tamanho'), h('input', { type: 'number', min: 1, step: 1, value: f(x => x.size) ?? '', placeholder: '\u2014', oninput: e => { const v = parseFloat(e.target.value); if (v > 0) all(o => { o.font.size = v; }); } })),
+        row(t('props.cor'), h('input', { type: 'color', value: f(x => x.color) || '#000000', oninput: e => all(o => { o.font.color = e.target.value; }) })),
+        h('div', { class: 'checks' }, [['bold', 'negrito'], ['italic', 'italico'], ['underline', 'sublinhado'], ['strike', 'tachado']].map(st)));
+      if (os.every(o => 'align' in o)) out.push(row(t('props.alinhamento'), selectEl(ALIGNS, same(o => o.align), v => all(o => { o.align = v; }))),
+        row('Vertical', selectEl(VALIGNS, same(o => o.valign), v => all(o => { o.valign = v; }))));
+    }
+    if (os.every(o => 'fill' in o)) out.push(grp(t('props.preenchimento')), row(t('props.cor'), h('div', { class: 'with-fx' },
+      h('input', { type: 'color', value: same(o => o.fill) || '#ffffff', oninput: e => all(o => { o.fill = e.target.value; }) }),
+      h('button', { type: 'button', onclick: () => { all(o => { o.fill = null; }); renderProps(); } }, t('props.semCor')))));
+    if (os.every(o => o.border)) out.push(grp(t('props.borda')),
+      row(t('ui.largura'), h('input', { type: 'number', min: 0.5, step: 0.5, value: same(o => o.border.width) ?? '', placeholder: '\u2014', oninput: e => { const v = parseFloat(e.target.value); if (v > 0) all(o => { o.border.width = v; }); } })),
+      row(t('props.cor'), h('input', { type: 'color', value: same(o => o.border.color) || '#000000', oninput: e => all(o => { o.border.color = e.target.value; }) })),
+      row(t('props.estilo'), selectEl(BORDER_STYLES, same(o => o.border.style), v => all(o => { o.border.style = v; }))));
+    if (os.every(o => o.border && o.border.lines)) out.push(h('div', { class: 'checks' }, BORDER_SIDES.map(sd => box(sd[1], o => !!o.border.lines[sd[0]], (o, v) => { o.border.lines[sd[0]] = v; }))));
+    return out;
+  }
+
   function fillProps(box) {
     box.textContent = '';
     renderTree();
     trackExtra();
-    if (curPage().kind === 'Dialog') { box.append(...dialogProps()); return; }
+    if (curPage().kind === 'Dialog') { box.append(...dialogProps().filter(Boolean)); return; }
     const b = selBand();
     const o = selObj();
     if (selObjs().length > 1) {
-      box.append(h('h2', null, t(t('props.0ObjetosSelecionados'), selObjs().length)), ...alignBar(),
+      box.append(h('h2', null, t(t('props.0ObjetosSelecionados'), selObjs().length)), ...multiProps(selObjs()), ...alignBar(),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: removeSelected }, t('props.removerObjetos'))));
       return;
     }
     if (o) {
       box.append(h('h2', null, t(t('props.objeto0'), OBJ_LABEL[o.kind].toLowerCase())), nameField(o, 'obj'),
+        (report.inherited || []).includes(o.name) ? h('p', { class: 'muted' }, t('props.herdado')) : null,
         numField(t('tbl.esquerda'), o, 'left', 0), numField(t('tbl.topo'), o, 'top', 0),
         numField(t('ui.largura'), o, 'width', GRID), numField(t('ui.altura'), o, 'height', o.kind === 'Line' ? 0 : GRID));
       if (MEMO_KINDS.includes(o.kind)) {
@@ -4249,8 +4992,8 @@ if (typeof document !== 'undefined') {
         ...eventsEditor(b, BAND_EVENTS), ...extraEditor(b),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => removeBand(b) }, t('props.removerBanda'))));
     } else {
-      box.append(...pageGroups(curPage()).filter(Boolean),
-        h('p', { class: 'muted' }, t('props.selecioneUmaBanda')),
+      box.append(h('p', { class: 'muted' }, t('props.selecioneUmaBanda')),
+        ...pageGroups(curPage()).filter(Boolean),
         reportGroups());
     }
   }
@@ -4267,7 +5010,9 @@ if (typeof document !== 'undefined') {
     }, d.name)));
     box.append(h('div', { class: 'actions' },
       h('button', { type: 'button', onclick: addDataset }, t('ui.adicionar')),
-      h('button', { type: 'button', class: 'danger', disabled: !report.datasets.length, onclick: removeDataset }, t('ui.remover'))));
+      h('button', { type: 'button', class: 'danger', disabled: !report.datasets[dsIndex], onclick: removeDataset }, t('ui.remover'))),
+      h('h2', null, t('err.relatorio')),
+      h('button', { type: 'button', class: 'item' + (dsIndex < 0 ? ' selected' : ''), onclick: () => { dsIndex = -1; renderDataList(); renderDataDetail(); } }, t('data.conexoesVariaveis')));
   }
 
   function addDataset() {
@@ -4321,7 +5066,7 @@ if (typeof document !== 'undefined') {
     box.textContent = '';
     const d = report.datasets[dsIndex];
     trackExtra();
-    if (!d) { box.append(h('p', { class: 'muted' }, t('data.adicioneUmDataset')), connectionsSection(), variablesSection()); foldGroups(box); return; }
+    if (!d) { if (!report.datasets.length) box.append(h('p', { class: 'muted' }, t('data.adicioneUmDataset'))); box.append(connectionsSection(), variablesSection()); foldGroups(box); return; }
     const status = h('span', { class: 'status' });
     const btn = h('button', { type: 'button', onclick: () => detectFields(d, status, btn) }, t('data.detectarCampos'));
     box.append(
@@ -4353,7 +5098,7 @@ if (typeof document !== 'undefined') {
       h('datalist', { id: 'dscomp' }, h('option', { value: 'TfrxFDQuery' })),
       row(t('data.conexao'), selectEl([['', '(nenhuma)']].concat(report.connections.map(c => [c.name, c.name])), d.database, v => { d.database = v || null; changed(); })),
       row(t('data.mestre'), selectEl([['', '(nenhum)']].concat(masterCandidates(report, d).filter(x => x !== d).map(x => [x.name, x.name])), d.master, v => { d.master = v || null; changed(); })),
-      row('SQL', h('textarea', { class: 'mono', spellcheck: false, value: d.sql, oninput: e => { d.sql = e.target.value; changed(); } })),
+      h('label', { class: 'row top' }, h('span', null, 'SQL'), h('textarea', { class: 'mono', spellcheck: false, value: d.sql, oninput: e => { d.sql = e.target.value; changed(); } })),
       h('div', { class: 'actions' }, btn, h('button', { type: 'button', onclick: () => openQueryBuilder(d) }, t('data.montarSql')), status),
       paramsSection(d),
       h('p', null),
@@ -4368,8 +5113,6 @@ if (typeof document !== 'undefined') {
       dbTestSection(d),
       sampleSection(d),
       ...extraEditor(d),
-      connectionsSection(),
-      variablesSection(),
     );
     foldGroups(box);
   }
@@ -4413,6 +5156,50 @@ if (typeof document !== 'undefined') {
     return sec;
   }
 
+  // assistente de conexão: preenche a conexão c (ou cria uma nova) e testa com um SELECT trivial
+  function openConnWizard(c) {
+    const s = { type: 'mssql', host: '', port: '1433', database: '', user: '', password: '' };
+    const dlg = h('dialog', { class: 'expr-dlg conn-dlg' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const out = h('p', { class: 'muted' });
+    const inp = (k, type) => h('input', { type: type || 'text', value: s[k], spellcheck: false, autocomplete: 'off', oninput: e => { s[k] = e.target.value; } });
+    const port = inp('port');
+    const kind = selectEl(DB_TYPES.map(x => [x[0], x[1]]), s.type, v => { s.type = v; s.port = port.value = DB_TYPES.find(x => x[0] === v)[2]; });
+    dlg.append(
+      h('h2', null, t('conn.assistente')),
+      row(t('err.tipo'), kind),
+      row(t('conn.servidor'), inp('host')),
+      row(t('conn.porta'), port),
+      row(t('data.banco'), inp('database')),
+      row(t('conn.usuario'), inp('user')),
+      row(t('conn.senha'), inp('password', 'password')),
+      out,
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', onclick: async () => {
+          out.textContent = t('conn.testando');
+          try {
+            await queryDb({ connections: [Object.assign({ name: 'T' }, buildConn(s))] }, { database: 'T', sql: s.type === 'fb' ? 'SELECT 1 FROM RDB$DATABASE' : 'SELECT 1' }, [], 1);
+            out.textContent = t('conn.ok');
+          } catch (e) { out.textContent = e.message; }
+        } }, t('conn.testar')),
+        h('button', { type: 'button', class: 'primary', onclick: () => {
+          const v = buildConn(s);
+          if (c) Object.assign(c, v);
+          else {
+            let n = 1;
+            while (allNames(report).has('Conn' + n)) n++;
+            report.connections.push(Object.assign({ name: 'Conn' + n, loginPrompt: false }, v));
+          }
+          changed();
+          close();
+          renderDataDetail();
+        } }, t('conn.aplicar')),
+        h('button', { type: 'button', onclick: close }, t('props.cancelar'))));
+    dlg.addEventListener('cancel', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
   function connectionsSection() {
     const sec = h('section', { class: 'conns' }, h('h2', null, t('data.conexoes')),
       h('p', { class: 'muted' }, t('data.adoStringDe')));
@@ -4437,7 +5224,7 @@ if (typeof document !== 'undefined') {
         row('Login', h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: c.loginPrompt, onchange: e => { c.loginPrompt = e.target.checked; changed(); } }), t('data.pedirLogin'))),
         row('Params', h('textarea', { class: 'mono', rows: 3, spellcheck: false, value: c.params.join('\n'), placeholder: 'Provider=...', oninput: e => { c.params = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); changed(); } })),
         ...extraEditor(c),
-        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'danger', onclick: () => {
+        h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => openConnWizard(c) }, t('conn.assistente')), h('button', { type: 'button', class: 'danger', onclick: () => {
           report.datasets.forEach(x => { if (x.database === c.name) x.database = null; });
           report.connections.splice(i, 1);
           changed();
@@ -4450,61 +5237,102 @@ if (typeof document !== 'undefined') {
       report.connections.push({ name: 'Conn' + n, kind: 'Dbx', databaseName: '', loginPrompt: false, params: [] });
       changed();
       renderDataDetail();
-    } }, t('data.adicionarConexao'))));
+    } }, t('data.adicionarConexao')), h('button', { type: 'button', onclick: () => openConnWizard(null) }, t('conn.assistente'))));
     return sec;
   }
 
-  // montador de SELECT: tabela, campos, WHERE e ORDER BY; "Gerar" grava o SQL no dataset
-  function openQueryBuilder(d) {
-    const spec = { table: '', fields: d.fields.slice(), where: [], order: [] };
-    const known = d.fields.length > 0;
-    const dlg = h('dialog', { class: 'expr-dlg qb-dlg' });
-    const fieldCtl = (val, on) => known
-      ? selectEl([['', '(campo)']].concat(d.fields.map(f => [f, f])), val, on)
-      : h('input', { type: 'text', value: val, spellcheck: false, placeholder: 'campo', oninput: e => on(e.target.value) });
-    const close = () => { dlg.close(); dlg.remove(); };
-    const draw = () => {
-      dlg.textContent = '';
-      const pre = h('pre', { class: 'mono qb-sql' }, buildSql(spec) || t('data.informeATabela'));
-      const upd = () => { pre.textContent = buildSql(spec) || t('data.informeATabela'); };
-      const fieldsBox = known
-        ? h('div', { class: 'checks qb-fields' }, d.fields.map(f => h('label', { class: 'check' },
-          h('input', { type: 'checkbox', checked: spec.fields.includes(f), onchange: e => { spec.fields = d.fields.filter(x => x === f ? e.target.checked : spec.fields.includes(x)); upd(); } }), f)))
-        : h('input', { type: 'text', class: 'mono', value: spec.fields.join(', '), placeholder: t('data.idNomeVazio'), spellcheck: false, oninput: e => { spec.fields = e.target.value.split(',').map(x => x.trim()).filter(Boolean); upd(); } });
-      dlg.append(
-        h('h2', null, t('data.montarSql')),
-        row(t('tbl.tabela'), h('input', { type: 'text', value: spec.table, spellcheck: false, oninput: e => { spec.table = e.target.value; upd(); } })),
-        row(t('ui.campos'), fieldsBox),
-        h('h2', null, t('data.condicoesWhere')),
-        spec.where.map((w, i) => h('div', { class: 'qb-row' },
-          fieldCtl(w.field, v => { w.field = v; upd(); }),
-          selectEl(WHERE_OPS.map(o => [o, o]), w.op, v => { w.op = v; upd(); }),
-          h('input', { type: 'text', class: 'mono', value: w.value, spellcheck: false, placeholder: t('data.valorParamOu'), oninput: e => { w.value = e.target.value; upd(); } }),
-          h('button', { type: 'button', class: 'danger', onclick: () => { spec.where.splice(i, 1); draw(); } }, t('ui.remover')))),
-        h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { spec.where.push({ field: '', op: '=', value: '' }); draw(); } }, t('data.adicionarCondicao'))),
-        h('h2', null, t('data.ordenacaoOrderBy')),
-        spec.order.map((o, i) => h('div', { class: 'qb-row qb-order' },
-          fieldCtl(o.field, v => { o.field = v; upd(); }),
-          selectEl([['ASC', 'ASC'], ['DESC', 'DESC']], o.dir, v => { o.dir = v; upd(); }),
-          h('button', { type: 'button', class: 'danger', onclick: () => { spec.order.splice(i, 1); draw(); } }, t('ui.remover')))),
-        h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { spec.order.push({ field: '', dir: 'ASC' }); draw(); } }, t('data.adicionarOrdenacao'))),
-        pre,
-        h('div', { class: 'actions' },
-          h('button', { type: 'button', class: 'primary', onclick: () => {
-            const q = buildSql(spec);
-            if (!q) return;
-            d.sql = q;
-            changed();
-            close();
-            renderDataDetail();
-          } }, t('data.gerarSql')),
-          h('button', { type: 'button', onclick: close }, t('props.cancelar'))));
-    };
-    draw();
-    dlg.addEventListener('cancel', () => dlg.remove());
-    document.body.append(dlg);
-    dlg.showModal();
-  }
+// montador de SELECT: tabelas do banco, campos, junções, WHERE e ORDER BY; "Gerar" grava o SQL no dataset
+function openQueryBuilder(d) {
+const st = { tables: [], fields: [], where: [], order: [] };
+let catalog = [], status = '';
+const dlg = h('dialog', { class: 'expr-dlg qb-dlg' });
+const tn = c => (c.schema && !['public', 'dbo'].includes(c.schema) ? sqlIdent(c.schema) + '.' : '') + sqlIdent(c.name);
+// campos conhecidos da tabela: catálogo do banco; sem ele, os do dataset quando há uma tabela só
+const fieldsOf = name => { const c = catalog.find(x => tn(x) === name); return c ? c.fields : st.tables.length === 1 ? d.fields : []; };
+const cols = tabs => tabs.flatMap(x => fieldsOf(x.name).map(f => x.name + '.' + sqlIdent(f)));
+const pick = (opts, val, on, ph) => opts.length
+? selectEl([['', ph]].concat(opts.map(o => [o, o])), val, on)
+: h('input', { type: 'text', class: 'mono', value: val, spellcheck: false, placeholder: ph, oninput: e => on(e.target.value) });
+const close = () => { dlg.close(); dlg.remove(); };
+const load = async force => {
+status = t('data.consultando');
+draw();
+try { catalog = await queryTables(report, d, force); status = t('data.0Tabelas', catalog.length); } catch (err) { status = err.message; }
+draw();
+};
+const draw = () => {
+dlg.textContent = '';
+const sql = () => buildSql(qbSpec(st)) || t('data.informeATabela');
+const pre = h('pre', { class: 'mono qb-sql' }, sql());
+const upd = () => { pre.textContent = sql(); };
+const all = cols(st.tables);
+const newTable = h('input', { type: 'text', class: 'mono', spellcheck: false, placeholder: t('data.nomeDaTabela'), list: 'qb-tabelas' });
+const addTable = () => {
+const name = newTable.value.trim();
+if (!name || st.tables.some(x => x.name === name)) return;
+st.tables.push({ name, join: { type: 'INNER', left: '', right: '' } });
+draw();
+};
+newTable.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTable(); } });
+dlg.append(
+h('h2', null, t('data.montarSql')),
+h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => load(true) }, t('data.carregarTabelas')), h('span', { class: 'muted' }, status)),
+h('h2', null, t('data.tabelasJuncoes')),
+st.tables.map((x, i) => h('div', { class: 'qb-row qb-join' },
+h('span', { class: 'mono' }, x.name),
+i ? selectEl(JOIN_TYPES.map(o => [o, o]), x.join.type, v => { x.join.type = v; upd(); }) : h('span'),
+i ? pick(cols(st.tables.slice(0, i)), x.join.left, v => { x.join.left = v; upd(); }, '(campo)') : h('span'),
+i ? pick(cols([x]), x.join.right, v => { x.join.right = v; upd(); }, '(campo)') : h('span'),
+h('button', { type: 'button', class: 'danger', onclick: () => { qbRemoveTable(st, i); draw(); } }, t('ui.remover')))),
+h('datalist', { id: 'qb-tabelas' }, catalog.map(c => h('option', { value: tn(c) }))),
+h('div', { class: 'qb-row qb-add' }, newTable, h('button', { type: 'button', onclick: addTable }, t('data.adicionarTabela'))),
+h('h2', null, t('ui.campos')),
+st.tables.map(x => {
+const fs = fieldsOf(x.name);
+return row(x.name, fs.length
+? h('div', { class: 'checks qb-fields' }, fs.map(f => h('label', { class: 'check' },
+h('input', { type: 'checkbox', checked: st.fields.some(y => y.t === x.name && y.f === f), onchange: e => {
+const i = st.fields.findIndex(y => y.t === x.name && y.f === f);
+if (e.target.checked && i < 0) st.fields.push({ t: x.name, f });
+else if (!e.target.checked && i >= 0) st.fields.splice(i, 1);
+upd();
+} }), f)))
+: h('input', { type: 'text', class: 'mono', value: st.fields.filter(y => y.t === x.name).map(y => y.f).join(', '), placeholder: t('data.idNomeVazio'), spellcheck: false, oninput: e => {
+st.fields = st.fields.filter(y => y.t !== x.name).concat(e.target.value.split(',').map(y => y.trim()).filter(Boolean).map(f => ({ t: x.name, f, raw: true })));
+upd();
+} }));
+}),
+h('h2', null, t('data.condicoesWhere')),
+st.where.map((w, i) => h('div', { class: 'qb-row' },
+pick(all, w.field, v => { w.field = v; upd(); }, '(campo)'),
+selectEl(WHERE_OPS.map(o => [o, o]), w.op, v => { w.op = v; upd(); }),
+h('input', { type: 'text', class: 'mono', value: w.value, spellcheck: false, placeholder: t('data.valorParamOu'), oninput: e => { w.value = e.target.value; upd(); } }),
+h('button', { type: 'button', class: 'danger', onclick: () => { st.where.splice(i, 1); draw(); } }, t('ui.remover')))),
+h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { st.where.push({ field: '', op: '=', value: '' }); draw(); } }, t('data.adicionarCondicao'))),
+h('h2', null, t('data.ordenacaoOrderBy')),
+st.order.map((o, i) => h('div', { class: 'qb-row qb-order' },
+pick(all, o.field, v => { o.field = v; upd(); }, '(campo)'),
+selectEl([['ASC', 'ASC'], ['DESC', 'DESC']], o.dir, v => { o.dir = v; upd(); }),
+h('button', { type: 'button', class: 'danger', onclick: () => { st.order.splice(i, 1); draw(); } }, t('ui.remover')))),
+h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => { st.order.push({ field: '', dir: 'ASC' }); draw(); } }, t('data.adicionarOrdenacao'))),
+pre,
+h('div', { class: 'actions' },
+h('button', { type: 'button', class: 'primary', onclick: () => {
+const q = buildSql(qbSpec(st));
+if (!q) return;
+d.sql = q;
+changed();
+close();
+renderDataDetail();
+} }, t('data.gerarSql')),
+h('button', { type: 'button', onclick: close }, t('props.cancelar'))));
+};
+dlg.addEventListener('cancel', () => dlg.remove());
+document.body.append(dlg);
+draw();
+dlg.showModal();
+if (connOf(report, d)) load(false);
+}
 
   function variablesSection() {
     const sec = h('section', { class: 'vars' }, h('h2', null, t('data.variaveisDoRelatorio')),
@@ -4636,9 +5464,15 @@ if (typeof document !== 'undefined') {
   let pvPage = -1;
   let pvN = 0;
   let pvZoom = 1;
+  // gráfico do TfrxChartView: linhas de sampleRows ou exemplo fixo
+  function chartSvgFor(o, w, hh) {
+    const info = OJ.chartInfo(o.rawXml);
+    return OJ.chartSvg(info.type, OJ.chartData(info, n => sampleRows(report, n)), w, hh);
+  }
   function previewEl(it) {
     const o = it.obj;
-    const e = h('div', { class: 'pv-obj' + (o.kind === 'Raw' ? ' pv-raw' : '') });
+    const chart = o.kind === 'Raw' && rawClass(o) === 'TfrxChartView';
+    const e = h('div', { class: 'pv-obj' + (o.kind === 'Raw' && !chart ? ' pv-raw' : '') });
     Object.assign(e.style, { left: it.left + 'px', top: it.top + 'px', width: it.width + 'px', height: it.height + 'px' });
     if (o.kind !== 'Line' && o.kind !== 'Shape' && o.kind !== 'Raw') {
       if (o.fill) e.style.background = o.fill;
@@ -4661,6 +5495,19 @@ if (typeof document !== 'undefined') {
         whiteSpace: o.wordWrap ? 'pre-wrap' : 'pre',
       });
       e.textContent = it.text;
+    } else if (o.kind === 'Barcode') {
+      e.classList.add('pv-bc');
+      const bc = OJ.barcodeHtml(o.barType, it.text, o.showText);
+      if (bc) e.innerHTML = bc; else e.textContent = it.text;
+    } else if (o.kind === 'Rich') {
+      e.classList.add('pv-rich');
+      Object.assign(e.style, { fontFamily: '"' + o.font.name + '", sans-serif', fontSize: o.font.size + 'pt', color: o.font.color });
+      e.innerHTML = OJ.rtfHtml(o.text);
+    } else if (o.kind === 'CrossTab') {
+      e.innerHTML = OJ.crossHtml(OJ.crossTable(sampleRows(report, o.dataset), o.rowFields, o.columnFields, o.cellFields, t('ui.total')));
+    } else if (chart) {
+      e.style.background = '#fff';
+      e.innerHTML = chartSvgFor(o, it.width, it.height);
     }
     return e;
   }
@@ -4685,7 +5532,7 @@ if (typeof document !== 'undefined') {
     closePvDialog();
     drawPreview();
     if (pvLoading) return;
-    runFull(report, pvPage, { dialog: showPvDialog }).catch(x => ({ pages: [], notes: [String(x && x.message || x)], cancelled: false })).then(o => {
+    runFull(report, pvPage, { dialog: showPvDialog, ui: { message: m => alert(m), confirm: m => confirm(m), prompt: (l, d) => { const v = prompt(l, d); return v == null ? d : v; } } }).catch(x => ({ pages: [], notes: [String(x && x.message || x)], cancelled: false })).then(o => {
       if (tok !== pvToken) return;
       pvRun = o;
       drawPreview();
@@ -4707,6 +5554,7 @@ if (typeof document !== 'undefined') {
     $('prev-note').textContent = note;
     $('prev-note').title = note.split(' · ').join('\n');
     $('prev-note').classList.toggle('err', errs.length > 0 || !!(pvRun && pvRun.notes.length));
+    pvSide(pages);
     const paper = $('prev-paper');
     paper.textContent = '';
     paper.hidden = !pages.length;
@@ -4715,10 +5563,99 @@ if (typeof document !== 'undefined') {
     Object.assign(paper.style, { width: w * pvZoom + 'px', height: hh * pvZoom + 'px' });
     const inner = h('div', { class: 'pv-inner' });
     Object.assign(inner.style, { width: w + 'px', height: hh + 'px', transform: 'scale(' + pvZoom + ')' });
-    pages[pvN].items.forEach(it => inner.append(previewEl(it)));
+    pages[pvN].items.forEach(it => { const e = previewEl(it); if (it === pvHit) e.classList.add('pv-hit'); inner.append(e); });
     paper.append(inner);
+    pvScrollNow(paper);
   }
   function prevGo(n) { pvN = Math.max(0, n); drawPreview(); }
+  // busca, painel lateral (miniaturas e estrutura), impressão e exportação da prévia
+  let pvHit = null, pvScroll = null, pvSideFor = null, pvIO = null;
+  const pvNorm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // rola até a ocorrência (centrada) ou até a posição `top` (px do papel) da página atual
+  function pvScrollNow(paper) {
+    const s = pvScroll, area = $('prev-area');
+    pvScroll = null;
+    if (s == null) return;
+    if (s === 'hit') {
+      if (!pvHit) return;
+      area.scrollTop = paper.offsetTop + (pvHit.top + pvHit.height / 2) * pvZoom - area.clientHeight / 2;
+      area.scrollLeft = paper.offsetLeft + (pvHit.left + pvHit.width / 2) * pvZoom - area.clientWidth / 2;
+    } else area.scrollTop = Math.max(0, paper.offsetTop + s * pvZoom - 24);
+  }
+  function pvFind() {
+    const q = pvNorm($('prev-find').value), pages = pvRun ? pvRun.pages : [];
+    if (!q || !pages.length) return;
+    const flat = [];
+    pages.forEach((p, pi) => p.items.filter(it => it.text && pvNorm(it.text).includes(q)).sort((a, b) => a.top - b.top || a.left - b.left).forEach(it => flat.push([pi, it])));
+    if (!flat.length) {
+      pvHit = null;
+      drawPreview();
+      $('prev-note').textContent = t('pv.naoEncontrado', $('prev-find').value);
+      return;
+    }
+    let k = pvHit ? flat.findIndex(x => x[1] === pvHit) + 1 : flat.findIndex(x => x[0] >= pvN);
+    if (k < 0 || k >= flat.length) k = 0;
+    pvHit = flat[k][1];
+    pvN = flat[k][0];
+    pvScroll = 'hit';
+    drawPreview();
+  }
+  function pvSide(pages) {
+    const side = $('prev-side');
+    if (pvSideFor !== pvRun) {
+      pvSideFor = pvRun;
+      if (pvIO) pvIO.disconnect();
+      pvIO = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting && x.target._fill) x.target._fill(); }), { root: side }) : null;
+      side.textContent = '';
+      if (pages.length) side.append(h('h4', null, t('pv.miniaturas')));
+      const TW = 120;
+      pages.forEach((p, i) => {
+        const w = p.pd.paperWidth * PX_PER_MM, hh = p.pd.paperHeight * PX_PER_MM, sc = TW / w;
+        const th = h('div', { class: 'pv-th', onclick: () => prevGo(i) }, h('span', { class: 'pv-th-n' }, String(i + 1)));
+        Object.assign(th.style, { width: TW + 'px', height: hh * sc + 'px' });
+        th._fill = () => {
+          th._fill = null;
+          const inner = h('div', { class: 'pv-inner' });
+          Object.assign(inner.style, { width: w + 'px', height: hh + 'px', transform: 'scale(' + sc + ')' });
+          p.items.forEach(it => inner.append(previewEl(it)));
+          th.prepend(inner);
+        };
+        if (pvIO) pvIO.observe(th); else if (i < 20) th._fill();
+        side.append(th);
+      });
+      const ol = pages.outline || [];
+      if (ol.length) {
+        side.append(h('h4', null, t('pv.estrutura')));
+        ol.forEach(o => {
+          const b = h('button', { type: 'button', class: 'pv-ol', title: o.text, onclick: () => { pvN = Math.max(0, o.page); pvScroll = o.top || 0; drawPreview(); } }, o.text);
+          b.style.paddingLeft = 4 + (o.level || 0) * 12 + 'px';
+          side.append(b);
+        });
+      }
+    }
+    side.querySelectorAll('.pv-th').forEach((e, i) => e.classList.toggle('on', i === pvN));
+    $('prev-find').placeholder = t('pv.buscar');
+  }
+  async function pvSaida(fmt) {
+    const pages = pvRun && pvRun.pages;
+    if (!pages || !pages.length) return;
+    const nome = safeFileName(report.name);
+    const buf = d => d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength);
+    hideAviso();
+    try {
+      if (fmt === 'print') {
+        const pdf = await EXPORTAR.pdf(pages);
+        if (DESKTOP) await api('/api/imprimir', buf(pdf));
+        else window.open(URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' })), '_blank');
+        return;
+      }
+      const data = fmt === 'pdf' ? await EXPORTAR.pdf(pages) : new TextEncoder().encode(EXPORTAR[fmt](pages, nome));
+      if (DESKTOP) await api('/api/salvar-arquivo?nome=' + encodeURIComponent(nome) + '&ext=' + fmt, buf(data));
+      else download(new Blob([data], { type: { pdf: 'application/pdf', html: 'text/html', csv: 'text/csv', txt: 'text/plain' }[fmt] }), nome + '.' + fmt);
+    } catch (err) {
+      showAviso(t('pv.erro', err.message));
+    }
+  }
   function closePvDialog() { const d = document.querySelector('.pv-dlg-wrap'); if (d) d.remove(); }
   // página de diálogo viva: controles reais ligados ao estado que o script lê e escreve
   function showPvDialog(p, rt, done) {
@@ -4727,11 +5664,13 @@ if (typeof document !== 'undefined') {
     const body = h('div', { class: 'dlg-body' }), ttl = h('span');
     const box = h('div', { class: 'pv-dlg' }, h('div', { class: 'dlg-title' }, ttl, h('button', { type: 'button', class: 'dlg-x', onclick: () => close(2) }, '×')), body);
     const wrap = h('div', { class: 'pv-dlg-wrap' }, box);
+    wrap.addEventListener('scroll', () => document.querySelectorAll('.pv-cal').forEach(x => x.remove()));
     const close = v => {
       if (fin) return;
       fin = true;
       rt.refresh = rt.closeDlg = rt.focus = null;
       wrap.remove();
+      document.querySelectorAll('.pv-cal').forEach(x => x.remove());
       done(v);
     };
     const keys = (el, tg) => {
@@ -4743,7 +5682,65 @@ if (typeof document !== 'undefined') {
       el.addEventListener('mousemove', e => rt.fire(tg, 'OnMouseMove', [[], e.offsetX, e.offsetY]));
       el.addEventListener('dblclick', e => { e.stopPropagation(); rt.fire(tg, 'OnDblClick'); });
     };
-    const isoOf = d => { const x = PAS.toJs(d || 0); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    const dmy = d => { const x = PAS.toJs(d || 0); return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0') + '/' + x.getFullYear(); };
+    const dateEdit = (c, dis, input) => {
+      const setDate = v => { c.date = Math.floor(v); txt.value = dmy(c.date); rt.fire(c, 'OnChange'); };
+      const txt = input(h('input', { type: 'text', value: dmy(c.date) }), ['change', ev => {
+        let v = null;
+        try { v = PAS.parseDate(ev.target.value); } catch (x) {}
+        if (v == null || !isFinite(v)) { txt.value = dmy(c.date); return; }
+        setDate(v);
+      }]);
+      // máscara fixa dd/mm/aaaa: só dígitos, as barras entram sozinhas
+      txt.maxLength = 10;
+      txt.placeholder = '__/__/____';
+      txt.addEventListener('keydown', ev => {
+        if (ev.altKey && ev.key === 'ArrowDown' || ev.key === 'F4') { ev.preventDefault(); btn.click(); return; }
+        if (ev.key === 'Escape' && cal) { ev.preventDefault(); close(); return; }
+        if (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !/\d/.test(ev.key)) ev.preventDefault();
+      });
+      txt.addEventListener('input', () => {
+        const d = txt.value.replace(/\D/g, '').slice(0, 8);
+        txt.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+        if (d.length === 8) { const v = PAS.parseDate(txt.value); if (v != null) { c.date = Math.floor(v); rt.fire(c, 'OnChange'); } }
+      });
+      const box = h('div', { class: 'pv-date' }, txt);
+      let cal = null, ym = null;
+      const close = () => { if (cal) cal.remove(); cal = null; document.removeEventListener('pointerdown', off, true); };
+      const off = ev => { if (cal && !box.contains(ev.target) && !cal.contains(ev.target)) close(); };
+      const drawCal = () => {
+        cal.textContent = '';
+        const first = new Date(ym[0], ym[1], 1), days = new Date(ym[0], ym[1] + 1, 0).getDate(), cur = PAS.toJs(c.date || 0);
+        const nav = d => ev => { ev.stopPropagation(); ym = [ym[0], ym[1] + d]; if (ym[1] < 0) ym = [ym[0] - 1, 11]; if (ym[1] > 11) ym = [ym[0] + 1, 0]; drawCal(); };
+        cal.append(h('div', { class: 'pv-cal-head' }, h('button', { type: 'button', onclick: nav(-1) }, '‹'), h('span', null, first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })), h('button', { type: 'button', onclick: nav(1) }, '›')));
+        const grid = h('div', { class: 'pv-cal-grid' });
+        ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].forEach(d => grid.append(h('span', { class: 'pv-cal-wd' }, d)));
+        for (let i = 0; i < first.getDay(); i++) grid.append(h('span'));
+        for (let d = 1; d <= days; d++) {
+          const on = cur.getFullYear() === ym[0] && cur.getMonth() === ym[1] && cur.getDate() === d;
+          grid.append(h('button', { type: 'button', class: on ? 'on' : '', onclick: ev => { ev.stopPropagation(); close(); setDate(PAS.fromJs(new Date(ym[0], ym[1], d))); } }, String(d)));
+        }
+        cal.append(grid);
+      };
+      const btn = h('button', { type: 'button', class: 'pv-date-btn', tabIndex: -1, disabled: dis, onclick: ev => {
+        ev.stopPropagation();
+        if (cal && cal.isConnected) return close();
+        close();
+        const x = PAS.toJs(c.date || 0);
+        ym = [x.getFullYear(), x.getMonth()];
+        // o controle e o diálogo cortam o que transborda: o calendário vai para o body, fixo sob o campo
+        document.querySelectorAll('.pv-cal').forEach(x => x.remove());
+        cal = h('div', { class: 'pv-cal', onpointerdown: ev => ev.stopPropagation() });
+        drawCal();
+        document.body.append(cal);
+        const r = box.getBoundingClientRect(), ch = cal.offsetHeight, cw = cal.offsetWidth;
+        cal.style.left = Math.max(4, Math.min(r.left, innerWidth - cw - 4)) + 'px';
+        cal.style.top = (r.bottom + ch + 4 > innerHeight ? Math.max(4, r.top - ch - 2) : r.bottom + 2) + 'px';
+        document.addEventListener('pointerdown', off, true);
+      } }, '▾');
+      box.append(btn);
+      return box;
+    };
     const ctl = (c, off) => {
       const e = h('div', { class: 'ctl pv-ctl ' + c.kind.toLowerCase(), 'data-name': c.name });
       Object.assign(e.style, { left: c.left + 'px', top: c.top + 'px', width: c.width + 'px', height: c.height + 'px' });
@@ -4757,12 +5754,54 @@ if (typeof document !== 'undefined') {
         const s = input(h('select', null, c.index < 0 ? h('option', { value: '-1' }, c.text) : null, c.items.map((x, i) => h('option', { value: String(i) }, x))), ['change', ev => { c.index = +ev.target.value; c.text = c.items[c.index] || ''; rt.fire(c, 'OnChange'); }]);
         s.value = String(c.index < 0 ? -1 : c.index);
         e.append(s);
-      } else if (c.kind === 'DateEdit') e.append(input(h('input', { type: 'date', value: isoOf(c.date) }), ['change', ev => { if (!ev.target.value) return; c.date = Math.floor(PAS.fromJs(new Date(ev.target.value + 'T00:00'))); rt.fire(c, 'OnChange'); }]));
+      } else if (c.kind === 'DateEdit') e.append(dateEdit(c, dis, input));
       else if (c.kind === 'GroupBox') e.append(h('span', { class: 'ctl-legend' }, c.caption));
-      else if (c.kind === 'Custom') e.append(h('span', { class: 'ctl-cls' }, c.class || 'Custom'), h('span', { class: 'ctl-text' }, c.caption));
-      if (c.kind === 'Label' || c.kind === 'GroupBox' || c.kind === 'Custom') { e.addEventListener('click', ev => { ev.stopPropagation(); if (!dis) rt.click(c); }); keys(e, c); }
+      else if (c.kind === 'Custom') e.append(h('span', { class: 'ctl-cls', title: c.class }, ctlClsLabel(c)), h('span', { class: 'ctl-text' }, c.caption));
+      else if (c.kind === 'SpeedButton') e.append(input(h('button', { type: 'button' }, c.caption), ['click', () => rt.click(c)]));
+      else if (c.kind === 'Panel') e.append(h('span', { class: 'ctl-legend' }, c.caption));
+      else if (c.kind === 'Memo') e.append(input(h('textarea', { spellcheck: false }, c.text), ['input', ev => { c.text = ev.target.value; rt.fire(c, 'OnChange'); }]));
+      else if (c.kind === 'RadioButton') e.append(h('label', null, input(h('input', { type: 'radio', name: 'rg' + c.sibs.find(x => x.kind === 'RadioButton').name, checked: !!c.checked }), ['change', ev => { c.sibs.forEach(x => { if (x.kind === 'RadioButton') x.checked = x === c; }); rt.fire(c, 'OnClick'); }]), h('span', null, c.caption)));
+      else if (c.kind === 'ListBox' || c.kind === 'CheckListBox') {
+        const rows = c.items.map((s, i) => h('div', { class: 'pv-item' + (i === c.index ? ' on' : ''), onclick: () => pick(i) }, c.kind === 'CheckListBox' ? h('input', { type: 'checkbox', checked: !!c.checks[i], disabled: dis, onclick: ev => ev.stopPropagation(), onchange: ev => { c.checks[i] = ev.target.checked; } }) : null, s)), pick = i => {
+          if (dis || i < 0 || i >= rows.length) return;
+          c.index = i;
+          rows.forEach((r, k) => r.classList.toggle('on', k === i));
+          rt.fire(c, 'OnClick');
+        };
+        const lst = input(h('div', { class: 'pv-list', tabIndex: 0 }, rows));
+        lst.addEventListener('keydown', ev => { if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); pick(Math.max(0, c.index + (ev.key === 'ArrowDown' ? 1 : -1))); } });
+        e.append(lst);
+      } else if (c.kind === 'PageControl') {
+        const sh = c.children || [], a = Math.max(0, Math.min(c.active || 0, sh.length - 1)), pane = h('div', { class: 'ctl-sheet' });
+        if (sh[a]) (sh[a].children || []).forEach(k => { if (k.visible) pane.append(ctl(k, dis)); });
+        e.append(h('div', { class: 'ctl-tabs' }, sh.map((k, i) => h('span', { class: 'ctl-tab' + (i === a ? ' on' : ''), onclick: () => { if (dis || i === a) return; c.active = i; rt.fire(c, 'OnChange'); rt.refresh(); } }, k.caption || k.name))), pane);
+      } else if (c.kind === 'Image') e.append(c.image ? h('img', { src: c.image, draggable: false, style: 'width:100%;height:100%;object-fit:' + (xbool(c, 'Stretch', false) ? (xbool(c, 'Proportional', false) ? 'contain' : 'fill') : 'none') }) : null);
+      else if (c.kind === 'Bevel') { const b = h('div', { class: 'bevel-in' }); Object.assign(b.style, bevelCss(c)); e.append(b); }
+      else if (c.kind === 'MaskEdit' || c.kind === 'TimeEdit') {
+        const m = c.kind === 'TimeEdit' ? TIME_MASK : c.mask ? maskParse(c.mask) : null;
+        const el = input(h('input', { type: 'text', value: m ? maskFill(m, c.kind === 'TimeEdit' ? PAS.fmtDateTime('hh:nn:ss', c.date) : c.text) : c.text }));
+        el.addEventListener('input', () => {
+          if (!m) { c.text = el.value; rt.fire(c, 'OnChange'); return; }
+          const f = maskFill(m, el.value.split(m.blank).join(''));
+          el.value = f;
+          const n = m.slots.reduce((q, x, k) => x.lit == null && f[k] !== m.blank ? k + 1 : q, 0);
+          el.setSelectionRange(n, n);
+          if (c.kind === 'MaskEdit') { c.text = maskText(m, f); rt.fire(c, 'OnChange'); }
+        });
+        if (c.kind === 'TimeEdit') el.addEventListener('change', () => {
+          const [hh, nn, ss] = el.value.split(':').map(x => parseInt(x, 10) || 0);
+          if (hh < 24 && nn < 60 && ss < 60) { c.date = (hh * 3600 + nn * 60 + ss) / 86400; rt.fire(c, 'OnChange'); }
+          else el.value = PAS.fmtDateTime('hh:nn:ss', c.date);
+        });
+        e.append(el);
+      } else if (c.kind === 'DBLookup') {
+        const lk = rt.lookup(c), s = input(h('select', null, lk.index < 0 ? h('option', { value: '-1' }, '') : null, lk.rows.map((r, i) => h('option', { value: String(i) }, lk.lab(r)))), ['change', ev => { const r = lk.rows[+ev.target.value]; if (r) { c.kv = lk.key(r); rt.fire(c, 'OnChange'); } }]);
+        s.value = String(lk.index);
+        e.append(s);
+      }
+      if (['Label', 'GroupBox', 'Custom', 'Panel', 'Image', 'Bevel', 'PageControl'].includes(c.kind)) { e.addEventListener('click', ev => { ev.stopPropagation(); if (!dis) rt.click(c); }); keys(e, c); }
       if (dis) e.classList.add('off');
-      (c.children || []).forEach(k => { if (k.visible) e.append(ctl(k, dis)); });
+      if (c.kind !== 'PageControl') (c.children || []).forEach(k => { if (k.visible) e.append(ctl(k, dis)); });
       return e;
     };
     const draw = () => {
@@ -4773,13 +5812,14 @@ if (typeof document !== 'undefined') {
       box.style.width = p.width + 'px';
       body.style.height = p.height + 'px';
       body.textContent = '';
+      document.querySelectorAll('.pv-cal').forEach(x => x.remove());
       p.controls.forEach(c => { if (c.visible) body.append(ctl(c, false)); });
-      const f = focus && body.querySelector('[data-name="' + focus + '"]:not(div)');
+      const f = focus && body.querySelector('[data-name="' + focus + '"]:not(.ctl)');
       if (f) f.focus();
     };
     rt.refresh = () => { if (!queued) { queued = true; queueMicrotask(draw); } };
     rt.closeDlg = v => close(v);
-    rt.focus = c => { const f = body.querySelector('[data-name="' + c.name + '"]:not(div)'); if (f) f.focus(); };
+    rt.focus = c => { const f = body.querySelector('[data-name="' + c.name + '"]:not(.ctl)'); if (f) f.focus(); };
     body.addEventListener('click', e => { if (e.target === body) rt.fire(p, 'OnClick'); });
     keys(body, p);
     wrap.addEventListener('keydown', e => { if (e.key === 'Escape') close(2); });
@@ -4868,7 +5908,7 @@ if (typeof document !== 'undefined') {
   }
 
   // ----- aba Código -----
-  const CODE_LH = 18;
+  const codeLh = () => { const g = $('code-gutter'); return (g.scrollHeight - 16) / Math.max(1, g.textContent.split('\n').length) || 18; };
   function codeScroll() {
     const ta = $('code-text');
     [$('code-hl'), $('code-gutter')].forEach(el => { el.scrollTop = ta.scrollTop; });
@@ -4902,7 +5942,7 @@ if (typeof document !== 'undefined') {
     const ta = $('code-text');
     ta.focus();
     ta.setSelectionRange(r.offset, r.offset);
-    ta.scrollTop = Math.max(0, (ta.value.slice(0, r.offset).split('\n').length - 4) * CODE_LH);
+    ta.scrollTop = Math.max(0, (ta.value.slice(0, r.offset).split('\n').length - 4) * codeLh());
     codeScroll();
   }
 
@@ -4945,7 +5985,8 @@ if (typeof document !== 'undefined') {
   }
 
   async function novoPadrao() {
-    if (!confirm(t('app.descartarORelatorio'))) return;
+    if (!podeDescartar()) return;
+    caminho = null;
     try {
       const res = await fetch('/local/padrao.fr3');
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -4995,6 +6036,69 @@ if (typeof document !== 'undefined') {
     download(new Blob([text], { type: 'application/xml' }), safeFileName(report.name) + '.fr3');
   }
 
+  // ----- arquivo: no app, diálogos nativos e o caminho atual; no navegador, input de arquivo e download -----
+  const podeDescartar = () => !sujo() || confirm(t('app.descartarAlteracoes', nomeAtual()));
+  async function api(url, body) {
+    const res = await fetch(url, { method: 'POST', body });
+    const text = await res.text();
+    if (!res.ok) throw new Error(text || 'HTTP ' + res.status);
+    return JSON.parse(text);
+  }
+  function novo() {
+    if (!podeDescartar()) return;
+    load(newBlankReport());
+    marcaSalvo(null);
+  }
+  // sem arq, pergunta o arquivo; .json antigo abre sem caminho, e o próximo Salvar pede onde gravar o .fr3
+  async function abrir(arq) {
+    if (!arq && !podeDescartar()) return;
+    if (!DESKTOP) { $('file-open').click(); return; }
+    hideAviso();
+    try {
+      const r = await api('/api/abrir' + (arq ? '?caminho=' + encodeURIComponent(arq) : ''));
+      if (!r) return;
+      load(normalizeReport(r.relatorio));
+      marcaSalvo(r.json ? null : r.caminho);
+      if (r.avisos && r.avisos.length) showAviso(r.avisos.join(' '));
+    } catch (err) {
+      showAviso(t('app.naoFoiPossivel', arq || '', err.message));
+    }
+  }
+  async function salvar(como) {
+    flushSnap();
+    if (!DESKTOP) { await exportFr3(); marcaSalvo(null); return; }
+    hideAviso();
+    try {
+      const q = !como && caminho ? 'caminho=' + encodeURIComponent(caminho) : 'nome=' + encodeURIComponent(safeFileName(report.name));
+      const c = await api('/api/salvar?' + q, serialize(report));
+      if (c) marcaSalvo(c);
+    } catch (err) {
+      showAviso(t('app.exportacaoRecusada0', err.message));
+    }
+  }
+  // na abertura: oferece o rascunho que sobrou; senão abre o arquivo da linha de comando
+  async function abreInicio() {
+    marcaSalvo(null);
+    if (DESKTOP) {
+      try {
+        const d = await api('/api/rascunho?op=ler');
+        if (d && confirm(t('app.recuperarRascunho', d.caminho ? d.caminho.split(/[\\/]/).pop() : t('app.semTitulo'), new Date(d.quando).toLocaleString()))) {
+          load(normalizeReport(JSON.parse(d.relatorio)));
+          caminho = d.caminho;
+        } else {
+          const a = await api('/api/argumento');
+          if (a) await abrir(a);
+        }
+      } catch (err) {
+        showAviso(err.message);
+      }
+    }
+    rascOn = true;
+    estadoArquivo();
+  }
+  // a janela pergunta antes de fechar (src/janela.rs); false mantém aberta
+  window.__ofrFechar = () => !sujo() || confirm(t('app.sairSemSalvar', nomeAtual()));
+
   function applyStatic() {
     if (!document.querySelectorAll) return;
     document.documentElement.lang = LANG === 'en' ? 'en' : 'pt-BR';
@@ -5004,7 +6108,7 @@ if (typeof document !== 'undefined') {
     document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAria)); });
   }
 
-  // painéis laterais e réguas ocultáveis; menu Arquivo fecha ao escolher ou ao clicar fora
+  // painéis laterais e réguas ocultáveis (menu Exibir); menus fecham ao escolher ou ao clicar fora
   const VIEW_KEYS = { 'view-left': 'sem-esq', 'view-props': 'sem-props', 'view-rulers': 'sem-reguas' };
   function initChrome() {
     let hid = [];
@@ -5021,10 +6125,14 @@ if (typeof document !== 'undefined') {
       sync(); save(); renderRulers();
     });
     sync();
-    const menu = $('menu-arquivo');
-    menu.querySelector('.menu-list').addEventListener('click', e => { if (e.target.closest('button')) menu.open = false; });
-    document.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
-    menu.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+    document.addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(m => {
+      const b = e.target.closest('button');
+      if (!m.contains(e.target) || (b && m.contains(b) && !b.classList.contains('toggle'))) m.open = false;
+    }));
+    document.addEventListener('keydown', e => {
+      const m = e.key === 'Escape' && e.target.closest && e.target.closest('details.menu[open]');
+      if (m) { m.open = false; m.querySelector('summary').focus(); }
+    });
   }
 
   function init() {
@@ -5052,28 +6160,32 @@ if (typeof document !== 'undefined') {
     report = newBlankReport();
     resetHist();
     $('report-name').addEventListener('input', e => { report.name = e.target.value; changed(); });
-    $('btn-new').addEventListener('click', () => { if (confirm(t('app.descartarORelatorio'))) load(newBlankReport()); });
+    $('btn-new').addEventListener('click', novo);
     $('btn-new-padrao').addEventListener('click', novoPadrao);
-    $('btn-open').addEventListener('click', () => $('file-open').click());
+    $('btn-open').addEventListener('click', () => abrir());
     $('file-open').addEventListener('change', async e => {
       const f = e.target.files[0];
       e.target.value = '';
       if (!f) return;
+      if (/\.fr3$/i.test(f.name)) { importFr3(f); return; }
       try {
         load(normalizeReport(JSON.parse(await f.text())));
+        marcaSalvo(null);
         hideAviso();
       } catch (err) {
         showAviso(t(t('app.naoFoiPossivel'), f.name, err.message));
       }
     });
-    $('btn-save').addEventListener('click', () => download(new Blob([serialize(report, true)], { type: 'application/json' }), safeFileName(report.name) + '.ofr.json'));
-    $('btn-export').addEventListener('click', exportFr3);
-    $('btn-open-fr3').addEventListener('click', () => $('file-fr3').click());
-    $('file-fr3').addEventListener('change', e => {
-      const f = e.target.files[0];
-      e.target.value = '';
-      if (f) importFr3(f);
-    });
+    $('btn-save').addEventListener('click', () => salvar(false));
+    $('btn-save-as').addEventListener('click', () => salvar(true));
+    $('btn-save-main').addEventListener('click', () => salvar(false));
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const fn = { s: () => salvar(e.shiftKey), o: () => abrir(), n: novo }[e.key.toLowerCase()];
+      if (fn) { e.preventDefault(); fn(); }
+    }, true);
+    $('ruler-h').addEventListener('pointerdown', ev => { if (ev.button === 0) startGuide(ev, 'V', null, null); });
+    $('ruler-v').addEventListener('pointerdown', ev => { if (ev.button === 0) startGuide(ev, 'H', null, null); });
     $('btn-undo').addEventListener('click', undo);
     $('btn-redo').addEventListener('click', redo);
     $('zoom').addEventListener('change', e => setZoom(parseFloat(e.target.value)));
@@ -5081,8 +6193,38 @@ if (typeof document !== 'undefined') {
     $('canvas').addEventListener('wheel', e => {
       if (!e.ctrlKey) return;
       e.preventDefault();
-      setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + (e.deltaY < 0 ? 1 : -1)))]);
+      zoomStep(e.deltaY < 0 ? 1 : -1, { x: e.clientX, y: e.clientY });
     }, { passive: false });
+    // Ctrl+Espaço segurado: ferramenta de zoom (clique aproxima; com Alt, afasta)
+    let spaceDown = false, lastPt = null;
+    $('canvas').addEventListener('pointermove', e => { lastPt = { x: e.clientX, y: e.clientY }; });
+    $('canvas').addEventListener('pointerleave', () => { lastPt = null; });
+    const zoomCursor = e => {
+      const on = tab === 'design' && spaceDown && (e.ctrlKey || e.metaKey);
+      $('canvas').classList.toggle('zoom-in', on && !e.altKey);
+      $('canvas').classList.toggle('zoom-out', on && e.altKey);
+    };
+    document.addEventListener('keydown', e => {
+      if (e.key === ' ' || e.code === 'Space') {
+        if (!(e.ctrlKey || e.metaKey) || tab !== 'design' || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) zoomStep(e.altKey ? -1 : 1, lastPt || undefined);
+        spaceDown = true;
+      }
+      zoomCursor(e);
+    }, true);
+    document.addEventListener('keyup', e => {
+      if (e.key === ' ' || e.code === 'Space') spaceDown = false;
+      zoomCursor(e);
+    }, true);
+    window.addEventListener('blur', () => { spaceDown = false; $('canvas').classList.remove('zoom-in', 'zoom-out'); });
+    $('canvas').addEventListener('pointerdown', e => {
+      if (!spaceDown || !(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      zoomStep(e.altKey ? -1 : 1, { x: e.clientX, y: e.clientY });
+    }, true);
     window.addEventListener('resize', renderRulers);
     document.addEventListener('input', () => { typing = true; }, true);
     document.addEventListener('input', () => { typing = false; });
@@ -5097,13 +6239,30 @@ if (typeof document !== 'undefined') {
     $('prev-prev').addEventListener('click', () => prevGo(pvN - 1));
     $('prev-next').addEventListener('click', () => prevGo(pvN + 1));
     $('prev-zoom').addEventListener('change', e => { pvZoom = +e.target.value; drawPreview(); });
+    $('prev-find').addEventListener('input', () => { pvHit = null; });
+    $('prev-find').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pvFind(); } });
+    $('prev-find-next').addEventListener('click', pvFind);
+    $('prev-side-btn').addEventListener('click', () => { $('prev-side').hidden = !$('prev-side').hidden; });
+    $('prev-print').addEventListener('click', () => pvSaida('print'));
+    $('prev-export').addEventListener('change', e => { const f = e.target.value; e.target.value = ''; if (f) pvSaida(f); });
     $('code-text').addEventListener('input', onCodeInput);
     $('code-text').addEventListener('scroll', codeScroll);
     $('code-text').addEventListener('keydown', e => {
-      if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
       e.preventDefault();
-      const ta = $('code-text');
-      ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
+      const ta = $('code-text'), v = ta.value, a = ta.selectionStart, z = ta.selectionEnd, top = ta.scrollTop;
+      if (!e.shiftKey && !v.slice(a, z).includes('\n')) {
+        ta.value = v.slice(0, a) + '  ' + v.slice(z);
+        ta.setSelectionRange(a + 2, a + 2);
+      } else {
+        const ls = v.lastIndexOf('\n', a - 1) + 1, end = z > a && v[z - 1] === '\n' ? z - 1 : z;
+        const lines = v.slice(ls, end).split('\n');
+        const out = lines.map(l => e.shiftKey ? l.replace(/^ {1,2}/, '') : '  ' + l);
+        const txt = out.join('\n');
+        ta.value = v.slice(0, ls) + txt + v.slice(end);
+        ta.setSelectionRange(Math.max(ls, a + out[0].length - lines[0].length), z + txt.length - (end - ls));
+      }
+      ta.scrollTop = top;
       onCodeInput();
     });
     document.addEventListener('keydown', e => {
@@ -5112,6 +6271,11 @@ if (typeof document !== 'undefined') {
       const k = e.key.toLowerCase();
       if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); return; }
       if (tab !== 'design') return;
+      if (mod && (e.key === '=' || e.key === '+' || e.key === '-' || e.key === '0')) {
+        e.preventDefault();
+        if (e.key === '0') setZoom(1); else zoomStep(e.key === '-' ? -1 : 1);
+        return;
+      }
       if (curPage().kind === 'Dialog') {
         const c = selCtl();
         if (!c) return;
@@ -5146,6 +6310,7 @@ if (typeof document !== 'undefined') {
     });
     renderAll();
     carregaLocal();
+    abreInicio();
   }
 
   init();

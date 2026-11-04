@@ -1,5 +1,6 @@
 //! Execução de queries no banco real para o teste da aba Dados e a prévia.
-//! SQL Server via tiberius (TDS puro Rust), PostgreSQL via tokio-postgres.
+//! SQL Server via tiberius (TDS puro Rust), PostgreSQL via tokio-postgres,
+//! Firebird/InterBase via rsfbclient (protocolo puro Rust, sem fbclient).
 //! A conexão vem da string ADO do relatório (ou URL postgres://); os `:Nome`
 //! do SQL são trocados por literais antes de enviar.
 
@@ -19,15 +20,20 @@ use tokio_util::compat::{Compat, TokioAsyncWriteCompatExt};
 const LIMITE_PADRAO: usize = 500;
 const CONECTAR: Duration = Duration::from_secs(10);
 const EXECUTAR: Duration = Duration::from_secs(120);
+const LIMITE_TABELAS: usize = 100_000;
 
 #[derive(Deserialize)]
 pub struct Pedido {
     conn: Conexao,
+    #[serde(default)]
     sql: String,
     #[serde(default)]
     params: Vec<ParamValor>,
     #[serde(default)]
     limit: Option<usize>,
+    /// Em vez do `sql`, lista as tabelas e campos do banco (rota /api/tables).
+    #[serde(default)]
+    tables: bool,
 }
 
 #[derive(Deserialize)]
@@ -51,17 +57,30 @@ struct ParamValor {
 enum Cliente {
     Ms(tiberius::Client<Compat<TcpStream>>),
     Pg(tokio_postgres::Client),
+    Fb(rsfbclient::Connection<rsfbclient::RustFbClient>),
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Dialeto {
     Ms,
     Pg,
+    Fb,
 }
 
 enum Alvo {
     Ms(tiberius::Config),
     Pg(tokio_postgres::Config),
+    Fb(AlvoFb),
+}
+
+#[derive(Debug, PartialEq)]
+struct AlvoFb {
+    host: String,
+    porta: u16,
+    banco: String,
+    usuario: String,
+    senha: String,
+    charset: String,
 }
 
 /// Fila de execução numa thread própria (a janela não trava), com as conexões em cache.
@@ -108,7 +127,12 @@ async fn atender(body: &str, cache: &mut HashMap<String, Cliente>) -> Result<Vec
         Some(c) => c,
         None => conectar(&p.conn).await?,
     };
-    let r = tokio::time::timeout(EXECUTAR, consultar(&mut cliente, &p, limite))
+    let (sql, params, limite) = if p.tables {
+        (sql_tabelas(&cliente), &[][..], LIMITE_TABELAS)
+    } else {
+        (p.sql.as_str(), &p.params[..], limite)
+    };
+    let r = tokio::time::timeout(EXECUTAR, consultar(&mut cliente, sql, params, limite))
         .await
         .map_err(|_| format!("a query passou de {} s", EXECUTAR.as_secs()))?;
     let (fields, rows, truncated) = r?;
@@ -116,7 +140,11 @@ async fn atender(body: &str, cache: &mut HashMap<String, Cliente>) -> Result<Vec
     if !truncated {
         cache.insert(chave, cliente);
     }
-    let out = json!({ "fields": fields, "rows": rows, "truncated": truncated, "ms": t0.elapsed().as_millis() as u64 });
+    let out = if p.tables {
+        json!({ "tables": agrupar(&rows), "truncated": truncated })
+    } else {
+        json!({ "fields": fields, "rows": rows, "truncated": truncated, "ms": t0.elapsed().as_millis() as u64 })
+    };
     serde_json::to_vec(&out).map_err(|e| e.to_string())
 }
 
@@ -136,6 +164,28 @@ async fn conectar(c: &Conexao) -> Result<Cliente, String> {
                 tokio::spawn(conn);
                 Ok(Cliente::Pg(cli))
             }
+            Alvo::Fb(a) => {
+                use rsfbclient::charset;
+                let cs = match a.charset.as_str() {
+                    "WIN1250" => charset::WIN_1250,
+                    "WIN1251" => charset::WIN_1251,
+                    "WIN1252" => charset::WIN_1252,
+                    "ISO8859_1" => charset::ISO_8859_1,
+                    "ISO8859_2" => charset::ISO_8859_2,
+                    "NONE" | "ASCII" => charset::ASCII,
+                    _ => charset::UTF_8,
+                };
+                let cli = rsfbclient::builder_pure_rust()
+                    .host(a.host)
+                    .port(a.porta)
+                    .db_name(a.banco)
+                    .user(a.usuario)
+                    .pass(a.senha)
+                    .charset(cs)
+                    .connect()
+                    .map_err(|e| format!("conexão: {e}"))?;
+                Ok(Cliente::Fb(cli))
+            }
         }
     };
     tokio::time::timeout(CONECTAR, f)
@@ -145,10 +195,10 @@ async fn conectar(c: &Conexao) -> Result<Cliente, String> {
 
 type Linhas = (Vec<String>, Vec<Map<String, Value>>, bool);
 
-async fn consultar(cli: &mut Cliente, p: &Pedido, limite: usize) -> Result<Linhas, String> {
+async fn consultar(cli: &mut Cliente, sql: &str, params: &[ParamValor], limite: usize) -> Result<Linhas, String> {
     match cli {
         Cliente::Ms(c) => {
-            let sql = inline(&p.sql, &p.params, Dialeto::Ms)?;
+            let sql = inline(sql, params, Dialeto::Ms)?;
             let mut st = c.simple_query(sql).await.map_err(|e| e.to_string())?;
             let fields: Vec<String> = match st.columns().await.map_err(|e| e.to_string())? {
                 Some(cols) => cols.iter().map(|c| c.name().to_string()).collect(),
@@ -176,7 +226,7 @@ async fn consultar(cli: &mut Cliente, p: &Pedido, limite: usize) -> Result<Linha
             Ok((fields, rows, truncated))
         }
         Cliente::Pg(c) => {
-            let sql = inline(&p.sql, &p.params, Dialeto::Pg)?;
+            let sql = inline(sql, params, Dialeto::Pg)?;
             // tipos das colunas pelo prepare; o texto vem da simple query (aceita qualquer tipo)
             let tipos: Vec<Type> = match c.prepare(&sql).await {
                 Ok(s) => s.columns().iter().map(|c| c.type_().clone()).collect(),
@@ -210,7 +260,68 @@ async fn consultar(cli: &mut Cliente, p: &Pedido, limite: usize) -> Result<Linha
             }
             Ok((fields.unwrap_or_default(), rows, truncated))
         }
+        Cliente::Fb(c) => {
+            use rsfbclient::prelude::*;
+            let sql = inline(sql, params, Dialeto::Fb)?;
+            let it = c.query_iter::<(), rsfbclient::Row>(&sql, ()).map_err(|e| e.to_string())?;
+            let mut fields = vec![];
+            let mut rows = vec![];
+            let mut truncated = false;
+            for row in it {
+                let row = row.map_err(|e| e.to_string())?;
+                if rows.len() == limite {
+                    truncated = true;
+                    break;
+                }
+                if fields.is_empty() {
+                    fields = row.cols.iter().map(|c| c.name.to_string()).collect();
+                }
+                let mut m = Map::new();
+                for col in &row.cols {
+                    m.insert(col.name.to_string(), valor_fb(&col.value));
+                }
+                rows.push(m);
+            }
+            Ok((fields, rows, truncated))
+        }
     }
+}
+
+/// SQL do catálogo: uma linha por campo, com `t` (esquema), `n` (tabela) e `c` (campo).
+fn sql_tabelas(cli: &Cliente) -> &'static str {
+    match cli {
+        Cliente::Fb(_) => {
+            "select cast('' as varchar(1)) as t, trim(f.rdb$relation_name) as n, trim(f.rdb$field_name) as c \
+             from rdb$relation_fields f join rdb$relations r on r.rdb$relation_name = f.rdb$relation_name \
+             where coalesce(r.rdb$system_flag, 0) = 0 order by f.rdb$relation_name, f.rdb$field_position"
+        }
+        _ => {
+            "select table_schema as t, table_name as n, column_name as c from information_schema.columns \
+             where table_schema not in ('information_schema', 'pg_catalog', 'sys') \
+             order by table_schema, table_name, ordinal_position"
+        }
+    }
+}
+
+/// Linhas `t`/`n`/`c` (qualquer caixa) viram `[{schema, name, fields}]`, na ordem em que vêm.
+fn agrupar(rows: &[Map<String, Value>]) -> Value {
+    let mut out: Vec<(String, String, Vec<String>)> = vec![];
+    for r in rows {
+        let get = |k: &str| {
+            r.iter()
+                .find(|(c, _)| c.eq_ignore_ascii_case(k))
+                .and_then(|(_, v)| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        };
+        let (t, n, c) = (get("t"), get("n"), get("c"));
+        match out.last_mut() {
+            Some((lt, ln, f)) if *lt == t && *ln == n => f.push(c),
+            _ => out.push((t, n, vec![c])),
+        }
+    }
+    Value::Array(out.into_iter().map(|(t, n, f)| json!({ "schema": t, "name": n, "fields": f })).collect())
 }
 
 fn erro_pg(e: &tokio_postgres::Error) -> String {
@@ -258,6 +369,20 @@ fn valor_ms(v: &ColumnData<'static>) -> Value {
     }
 }
 
+fn valor_fb(v: &rsfbclient::SqlType) -> Value {
+    use rsfbclient::SqlType as T;
+    match v {
+        T::Text(s) => Value::String(s.clone()),
+        T::Integer(x) => Value::from(*x),
+        T::Int128(x) => Value::String(x.to_string()),
+        T::Floating(x) => numero(*x),
+        T::Timestamp(t) => Value::String(t.format("%Y-%m-%dT%H:%M:%S").to_string()),
+        T::Binary(b) => Value::String(format!("(binário, {} bytes)", b.len())),
+        T::Boolean(b) => Value::Bool(*b),
+        T::Null => Value::Null,
+    }
+}
+
 fn valor_pg(v: Option<&str>, t: Option<&Type>) -> Value {
     let Some(s) = v else { return Value::Null };
     let texto = || Value::String(s.to_string());
@@ -296,6 +421,32 @@ fn pares(s: &str, out: &mut Vec<(String, String)>) {
     }
 }
 
+/// `host[/porta]:caminho`, ou só o caminho (`C:\dados\x.fdb`, `/var/db/x.fdb`) para a máquina local.
+fn alvo_fb(s: &str, usuario: Option<&str>, senha: Option<&str>, charset: String) -> Result<AlvoFb, String> {
+    let s = s.trim();
+    let b = s.as_bytes();
+    let unidade = b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && matches!(b[2], b'\\' | b'/');
+    let (host, banco) = match s.split_once(':') {
+        Some((h, r)) if !unidade && !h.is_empty() && !r.is_empty() => (h, r),
+        _ => ("localhost", s),
+    };
+    if banco.is_empty() {
+        return Err("DatabaseName vazio: use host[/porta]:caminho".into());
+    }
+    let (host, porta) = match host.split_once('/') {
+        Some((h, p)) => (h, p.trim().parse().map_err(|_| format!("porta inválida: {p}"))?),
+        None => (host, 3050),
+    };
+    Ok(AlvoFb {
+        host: host.into(),
+        porta,
+        banco: banco.into(),
+        usuario: usuario.filter(|u| !u.is_empty()).unwrap_or("SYSDBA").into(),
+        senha: senha.unwrap_or("masterkey").into(),
+        charset,
+    })
+}
+
 fn alvo(c: &Conexao) -> Result<Alvo, String> {
     let s = c.database_name.trim();
     let low = s.to_ascii_lowercase();
@@ -319,7 +470,8 @@ fn alvo(c: &Conexao) -> Result<Alvo, String> {
         ["postgres", "pgnp", "pgoledb"].iter().any(|x| v.contains(x))
     });
     if !pg && matches!(c.kind.as_str(), "Ibx" | "Fib") {
-        return Err("Firebird/InterBase (IBX/FIB) ainda não tem driver no teste; use SQL Server ou PostgreSQL.".into());
+        let charset = get(&["lc_ctype", "charset"]).unwrap_or("UTF8").to_ascii_uppercase();
+        return alvo_fb(s, usuario, senha, charset).map(Alvo::Fb);
     }
     let host = host.filter(|h| !h.is_empty()).ok_or("a string de conexão não diz o servidor (Data Source=…)")?;
     if pg {
@@ -380,7 +532,7 @@ fn literal(v: &Value, d: Dialeto) -> Result<String, String> {
         Value::Bool(b) => match (d, b) {
             (Dialeto::Ms, true) => "1".into(),
             (Dialeto::Ms, false) => "0".into(),
-            (Dialeto::Pg, b) => b.to_string().to_uppercase(),
+            (Dialeto::Pg | Dialeto::Fb, b) => b.to_string().to_uppercase(),
         },
         Value::Number(n) => n.to_string(),
         Value::String(s) => format!("{}'{}'", if d == Dialeto::Ms { "N" } else { "" }, s.replace('\'', "''")),
@@ -472,5 +624,67 @@ mod tests {
         let Alvo::Pg(cfg) = alvo(&c).unwrap() else { panic!() };
         assert_eq!(cfg.get_ports(), [5433]);
         assert_eq!(cfg.get_dbname(), Some("x"));
+    }
+
+    fn fb(db: &str, params: &[&str]) -> Result<AlvoFb, String> {
+        let c = Conexao {
+            kind: "Ibx".into(),
+            database_name: db.into(),
+            params: params.iter().map(|p| p.to_string()).collect(),
+        };
+        match alvo(&c)? {
+            Alvo::Fb(a) => Ok(a),
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn le_conexao_firebird() {
+        let a = fb("srv/3051:C:\\dados\\loja.fdb", &["user_name=ana", "password=x=y", "lc_ctype=win1252"]).unwrap();
+        assert_eq!(
+            a,
+            AlvoFb {
+                host: "srv".into(),
+                porta: 3051,
+                banco: "C:\\dados\\loja.fdb".into(),
+                usuario: "ana".into(),
+                senha: "x=y".into(),
+                charset: "WIN1252".into()
+            }
+        );
+        let a = fb("10.0.0.5:/var/db/loja.fdb", &[]).unwrap();
+        assert_eq!((a.host.as_str(), a.porta, a.banco.as_str()), ("10.0.0.5", 3050, "/var/db/loja.fdb"));
+        assert_eq!((a.usuario.as_str(), a.senha.as_str(), a.charset.as_str()), ("SYSDBA", "masterkey", "UTF8"));
+        let a = fb("D:/dados/loja.fdb", &[]).unwrap();
+        assert_eq!((a.host.as_str(), a.banco.as_str()), ("localhost", "D:/dados/loja.fdb"));
+        let a = fb("loja.fdb", &[]).unwrap();
+        assert_eq!((a.host.as_str(), a.banco.as_str()), ("localhost", "loja.fdb"));
+        assert!(fb("srv/abc:x.fdb", &[]).is_err());
+        assert!(fb("", &[]).is_err());
+    }
+
+    #[test]
+    fn firebird_literais() {
+        let ps = [pv("a", json!("D'A")), pv("b", json!(true))];
+        assert_eq!(inline("x = :a and y = :b", &ps, Dialeto::Fb).unwrap(), "x = 'D''A' and y = TRUE");
+    }
+
+    #[test]
+    fn agrupa_tabelas() {
+        let linha = |t: &str, n: &str, c: &str| {
+            let mut m = Map::new();
+            m.insert("T".into(), json!(t));
+            m.insert("N".into(), json!(n));
+            m.insert("C".into(), json!(format!("{c}   ")));
+            m
+        };
+        let v = agrupar(&[linha("", "CLIENTE", "ID"), linha("", "CLIENTE", "NOME"), linha("", "PEDIDO", "ID")]);
+        assert_eq!(
+            v,
+            json!([
+                { "schema": "", "name": "CLIENTE", "fields": ["ID", "NOME"] },
+                { "schema": "", "name": "PEDIDO", "fields": ["ID"] }
+            ])
+        );
     }
 }

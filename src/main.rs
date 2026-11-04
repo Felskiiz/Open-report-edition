@@ -1,6 +1,7 @@
 mod db;
 mod fr3;
 mod fr3_import;
+mod heranca;
 mod janela;
 mod model;
 mod sql;
@@ -8,7 +9,7 @@ mod sql;
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
-        [] => janela::run(),
+        [] | [_] => janela::run(),
         [cmd, input, output] if cmd == "export" => {
             if let Err(e) = export(input, output) {
                 eprintln!("erro: {e}");
@@ -33,7 +34,7 @@ fn main() {
         }
         _ => {
             eprintln!(
-                "uso: open_fast_report [export <entrada.json> <saida.fr3> | import <entrada.fr3> <saida.json> | query <conexão> <sql>]"
+                "uso: open_fast_report [<relatorio.fr3> | export <entrada.json> <saida.fr3> | import <entrada.fr3> <saida.json> | query <conexão> <sql>]"
             );
             std::process::exit(2);
         }

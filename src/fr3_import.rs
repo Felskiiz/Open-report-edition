@@ -1266,9 +1266,15 @@ pub fn from_fr3_avisos(xml: &str) -> Result<(Report, Vec<String>), String> {
         description: nl(&s(root, "ReportOptions.Description.Text")),
         author: s(root, "ReportOptions.Author"),
         events: events(root),
+        parent: root
+            .attribute("ParentReport")
+            .filter(|p| !p.is_empty())
+            .map(String::from),
+        inherited: vec![],
         extra: extra(
             root,
             &[
+                "ParentReport",
                 "ReportOptions.Name",
                 "ReportOptions.Description.Text",
                 "ReportOptions.Author",
@@ -2026,6 +2032,26 @@ mod tests {
         let nomes: Vec<&str> = r.variables.iter().map(|v| v.name.as_str()).collect();
         assert_eq!(nomes, ["DATAINI", "DATAFIM"]);
         assert!(r.styles.is_empty());
+    }
+
+    #[test]
+    fn estilos_e_style_do_objeto_ida_e_volta() {
+        let (r, _) = importa(
+            r#"<Styles><item Name="Titulo" Font.Name="Arial" Font.Height="-16" Font.Style="1" Font.Color="255" Frame.Typ="15" Frame.Width="2" Frame.Color="16711680" Fill.BackColor="8388608"/><item Name="Vazio"/></Styles>
+<TfrxReportPage Name="P1"><TfrxMasterData Name="D" Height="10" Top="0"><TfrxMemoView Name="M" Left="0" Top="0" Width="1" Height="1" Style="Titulo" Text="x"/></TfrxMasterData></TfrxReportPage>"#,
+        );
+        assert_eq!(r.pages[0].bands[0].objects[0].style.as_deref(), Some("Titulo"));
+        let xml = crate::fr3::to_fr3_at(&r, 0.0);
+        let r2 = from_fr3(&xml).unwrap();
+        assert_eq!(
+            serde_json::to_value(&r.styles).unwrap(),
+            serde_json::to_value(&r2.styles).unwrap()
+        );
+        assert_eq!(r2.styles.len(), 2);
+        assert_eq!(r2.styles[0].fill.as_deref(), Some("#000080"));
+        assert_eq!(r2.styles[0].border.as_ref().unwrap().width, 2.0);
+        assert!(r2.styles[1].font.is_none() && r2.styles[1].border.is_none());
+        assert_eq!(r2.pages[0].bands[0].objects[0].style.as_deref(), Some("Titulo"));
     }
 
     #[test]

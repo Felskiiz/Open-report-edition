@@ -13,21 +13,28 @@
     <span class="spacer"></span>
     <button id="btn-undo" type="button" data-i18n-title="app.desfazerCtrlZ" data-i18n="app.desfazer" title="Desfazer (Ctrl+Z)">Desfazer</button>
     <button id="btn-redo" type="button" data-i18n-title="app.refazerCtrlY" data-i18n="app.refazer" title="Refazer (Ctrl+Y)">Refazer</button>
+    <details id="menu-exibir" class="menu">
+      <summary data-i18n="app.exibir">Exibir</summary>
+      <div class="menu-list">
+        <button id="view-left" type="button" class="toggle" aria-pressed="true" data-i18n="app.ferramentas" data-i18n-title="app.paineisDica" title="Mostrar ou ocultar">Ferramentas</button>
+        <button id="view-props" type="button" class="toggle" aria-pressed="true" data-i18n="app.propriedades" data-i18n-title="app.paineisDica" title="Mostrar ou ocultar">Propriedades</button>
+        <button id="view-rulers" type="button" class="toggle" aria-pressed="true" data-i18n="app.reguas">Réguas</button>
+      </div>
+    </details>
     <details id="menu-arquivo" class="menu">
       <summary data-i18n="app.arquivo">Arquivo</summary>
       <div class="menu-list">
-        <button id="btn-new" type="button" data-i18n="app.novoZerado">Novo zerado</button>
+        <button id="btn-new" type="button" title="Ctrl+N" data-i18n="app.novoZerado">Novo zerado</button>
         <button id="btn-new-padrao" type="button" hidden data-i18n="app.novoPadrao">Novo padrão</button>
         <button id="btn-wizard" type="button" title="Assistente de novo relatório" data-i18n-title="app.assistenteDeNovo" data-i18n="app.novoRelatorio">Novo relatório</button>
-        <button id="btn-open" type="button" data-i18n="app.abrir">Abrir</button>
-        <button id="btn-open-fr3" type="button" title="Importar um relatório .fr3" data-i18n-title="app.importarUmRelatorio" data-i18n="app.abrirFr3">Abrir .fr3</button>
-        <button id="btn-save" type="button" data-i18n="app.salvar">Salvar</button>
+        <button id="btn-open" type="button" title="Ctrl+O" data-i18n="app.abrir">Abrir…</button>
+        <button id="btn-save" type="button" title="Ctrl+S" data-i18n="app.salvar">Salvar</button>
+        <button id="btn-save-as" type="button" title="Ctrl+Shift+S" data-i18n="app.salvarComo">Salvar como…</button>
         <label class="menu-lang"><span data-i18n="app.idioma">Idioma</span><select id="lang" data-i18n-title="app.idioma" title="Idioma"><option value="pt">PT</option><option value="en">EN</option></select></label>
       </div>
     </details>
-    <input id="file-open" type="file" accept=".json,application/json" hidden>
-    <input id="file-fr3" type="file" accept=".fr3,.FR3" hidden>
-    <button id="btn-export" type="button" class="primary" title="Salvar como .fr3" data-i18n-title="app.salvarComoFr3" data-i18n="app.salvarFr3">Salvar .fr3</button>
+    <input id="file-open" type="file" accept=".fr3,.FR3,.json" hidden>
+    <button id="btn-save-main" type="button" class="primary" title="Ctrl+S" data-i18n="app.salvar">Salvar</button>
   </header>
   <div id="aviso" role="alert" hidden>
     <span id="aviso-text"></span>
@@ -44,10 +51,8 @@
       </div>
       <div id="view-design" class="view">
         <div id="pagebar">
-          <button id="view-left" type="button" class="toggle" aria-pressed="true" data-i18n="app.ferramentas" data-i18n-title="app.paineisDica" title="Mostrar ou ocultar">Ferramentas</button>
           <div id="page-tabs"></div>
           <span class="spacer"></span>
-          <button id="view-rulers" type="button" class="toggle" aria-pressed="true" data-i18n="app.reguas">Réguas</button>
           <label class="zoom-field"><span data-i18n="ui.zoom">Zoom</span>
             <select id="zoom">
               <option value="0.5">50%</option>
@@ -57,13 +62,13 @@
               <option value="2">200%</option>
             </select>
           </label>
-          <button id="view-props" type="button" class="toggle" aria-pressed="true" data-i18n="app.propriedades" data-i18n-title="app.paineisDica" title="Mostrar ou ocultar">Propriedades</button>
         </div>
+        <div id="fmtbar" hidden></div>
         <div id="stage">
           <div id="ruler-corner"></div>
           <div id="ruler-h" class="ruler"></div>
           <div id="ruler-v" class="ruler"></div>
-          <div id="canvas"><div id="page"></div></div>
+          <div id="canvas"><div id="page-box"><div id="page"></div></div></div>
         </div>
       </div>
       <div id="view-data" class="view" hidden>
@@ -76,8 +81,11 @@
           <button id="prev-prev" type="button" data-i18n="app.anterior">Anterior</button>
           <span id="prev-info"></span>
           <button id="prev-next" type="button" data-i18n="app.proxima">Próxima</button>
+          <button id="prev-side-btn" type="button" data-i18n="pv.painel">Painel</button>
           <span id="prev-note" class="muted"></span>
           <span class="spacer"></span>
+          <input id="prev-find" type="search" data-i18n-placeholder="pv.buscar" placeholder="Buscar" data-i18n-aria="pv.buscar" aria-label="Buscar">
+          <button id="prev-find-next" type="button" data-i18n="pv.proximo">Próximo</button>
           <label class="zoom-field"><span data-i18n="ui.zoom">Zoom</span>
             <select id="prev-zoom">
               <option value="0.5">50%</option>
@@ -87,8 +95,19 @@
               <option value="2">200%</option>
             </select>
           </label>
+          <button id="prev-print" type="button" data-i18n="pv.imprimir">Imprimir</button>
+          <select id="prev-export" aria-label="Exportar" data-i18n-aria="pv.exportar">
+            <option value="" data-i18n="pv.exportar">Exportar…</option>
+            <option value="pdf">PDF</option>
+            <option value="html">HTML</option>
+            <option value="csv">CSV</option>
+            <option value="txt">TXT</option>
+          </select>
         </div>
-        <div id="prev-area"><div id="prev-paper"></div></div>
+        <div id="prev-body">
+          <div id="prev-side" hidden></div>
+          <div id="prev-area"><div id="prev-paper"></div></div>
+        </div>
       </div>
       <div id="view-code" class="view" hidden>
         <pre id="code-gutter" aria-hidden="true">1</pre>
@@ -101,6 +120,8 @@
     <aside id="props" class="panel"></aside>
   </main>
   <script src="/pascal.js"></script>
+  <script src="/objetos.js"></script>
+  <script src="/exportar.js"></script>
   <script src="/app.js"></script>
   <script src="/rolagem.js"></script>
 </body>

@@ -35,6 +35,12 @@ pub struct Report {
     /// Eventos do `TfrxReport` (`OnStartReport`, `OnStopReport`…).
     #[serde(default)]
     pub events: Events,
+    /// `ParentReport` do fr3: relatório pai, caminho relativo a este arquivo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// Nomes de páginas, bandas e objetos vindos do pai; preenchido ao abrir.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inherited: Vec<String>,
     /// Atributos do fr3 sem campo próprio, na ordem original: pares [nome, valor].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra: Vec<(String, String)>,

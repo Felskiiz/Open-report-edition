@@ -295,6 +295,32 @@ return false}
 $item(i){return this.items[this.at(i)]}
 $setItem(i,v){this.items[this.at(i)]=str(v);this.ch()}
 $is(c){return c==='tstringlist'||c==='tstrings'||c==='tobject'||c==='tpersistent'}}
+// ---------- TList ----------
+class PList{
+constructor(){this.items=[]}
+at(i){i=num(i);if(i<0||i>=this.items.length)throw new PascalError('índice fora da lista ('+i+')');return i}
+$get(n){
+const me=this;
+switch(n){
+case'count':case'capacity':return this.items.length;
+case'items':case'list':return new IProp(i=>me.items[me.at(i)]??null,(i,v)=>{me.items[me.at(i)]=v});
+case'first':return()=>me.items[me.at(0)]??null;
+case'last':return()=>me.items[me.at(me.items.length-1)]??null;
+case'add':return v=>{me.items.push(v);return me.items.length-1};
+case'clear':return()=>{me.items.length=0};
+case'delete':return i=>{me.items.splice(me.at(i),1)};
+case'insert':return(i,v)=>{me.items.splice(num(i),0,v)};
+case'remove':return v=>{const i=me.items.findIndex(x=>x===v||eq(x,v));if(i>=0)me.items.splice(i,1);return i};
+case'indexof':return v=>me.items.findIndex(x=>x===v||eq(x,v));
+case'exchange':return(a,b)=>{a=me.at(a);b=me.at(b);[me.items[a],me.items[b]]=[me.items[b],me.items[a]]};
+case'move':return(a,b)=>{a=me.at(a);const[x]=me.items.splice(a,1);me.items.splice(num(b),0,x)};
+case'free':case'destroy':return()=>{};
+case'classname':return'TList'}
+return undefined}
+$set(n,v){return n==='capacity'}
+$item(i){return this.items[this.at(i)]??null}
+$setItem(i,v){this.items[this.at(i)]=v}
+$is(c){return c==='tlist'||c==='tobject'}}
 // objeto do host a partir de {props: {Nome: [get, set]}, methods: {Nome: fn}, cls: [...], bag: Map}
 function obj(spec){
 const P={},M={};
@@ -316,7 +342,7 @@ mrnone:0,mrok:1,mrcancel:2,mrabort:3,mrretry:4,mrignore:5,mryes:6,mrno:7,mrall:8
 clblack:0,clmaroon:0x80,clgreen:0x8000,clolive:0x8080,clnavy:0x800000,clpurple:0x800080,clteal:0x808000,clgray:0x808080,clgrey:0x808080,clsilver:0xC0C0C0,clred:0xFF,cllime:0xFF00,clyellow:0xFFFF,clblue:0xFF0000,clfuchsia:0xFF00FF,claqua:0xFFFF00,clwhite:0xFFFFFF,clltgray:0xC0C0C0,cldkgray:0x808080,clmoneygreen:0xC0DCC0,clskyblue:0xF0CAA6,clcream:0xF0FBFF,clmedgray:0xA4A0A0,clnone:0x1FFFFFFF,cldefault:0x20000000,clwindow:0xFFFFFF,clwindowtext:0,clbtnface:0xF0F0F0,clbtntext:0,clhighlight:0xD77800,clhighlighttext:0xFFFFFF,clinfobk:0xE1FFFF,clgraytext:0x6D6D6D,
 vk_back:8,vk_tab:9,vk_return:13,vk_shift:16,vk_control:17,vk_escape:27,vk_space:32,vk_prior:33,vk_next:34,vk_end:35,vk_home:36,vk_left:37,vk_up:38,vk_right:39,vk_down:40,vk_insert:45,vk_delete:46,vk_f1:112,vk_f2:113,vk_f3:114,vk_f4:115,vk_f5:116,vk_f6:117,vk_f7:118,vk_f8:119,vk_f9:120,vk_f10:121,vk_f11:122,vk_f12:123};
 // enumerações viram o próprio nome: [fsBold], haCenter, mbYes…
-'fsBold fsItalic fsUnderline fsStrikeOut haLeft haRight haCenter haBlock vaTop vaBottom vaCenter ftLeft ftRight ftTop ftBottom mbYes mbNo mbOK mbCancel mbAbort mbRetry mbIgnore mbAll mbNoToAll mbYesToAll mbHelp mbClose mtWarning mtError mtInformation mtConfirmation mtCustom mbLeft mbRight mbMiddle ssShift ssAlt ssCtrl ssLeft ssRight ssMiddle ssDouble rfReplaceAll rfIgnoreCase fsSolid fsDash fsDot fsDashDot fsDashDotDot fsDouble taLeftJustify taRightJustify taCenter bsSolid bsClear'.split(' ').forEach(x=>{C[x.toLowerCase()]=x});
+'fsBold fsItalic fsUnderline fsStrikeOut haLeft haRight haCenter haBlock vaTop vaBottom vaCenter ftLeft ftRight ftTop ftBottom mbYes mbNo mbOK mbCancel mbAbort mbRetry mbIgnore mbAll mbNoToAll mbYesToAll mbHelp mbClose mtWarning mtError mtInformation mtConfirmation mtCustom mbLeft mbRight mbMiddle ssShift ssAlt ssCtrl ssLeft ssRight ssMiddle ssDouble rfReplaceAll rfIgnoreCase fsSolid fsDash fsDot fsDashDot fsDashDotDot fsDouble ptRunning ptPrinting ptExporting taLeftJustify taRightJustify taCenter bsSolid bsClear'.split(' ').forEach(x=>{C[x.toLowerCase()]=x});
 const intErr=v=>new Raise(new Exc("'"+str(v)+"' não é um valor inteiro válido",'econverterror'));
 const fltErr=v=>new Raise(new Exc("'"+str(v)+"' não é um valor de ponto flutuante válido",'econverterror'));
 const toInt=v=>{const s=str(v).trim();if(/^[-+]?\d+$/.test(s))return parseInt(s,10);if(/^[-+]?\$[0-9a-f]+$/i.test(s))return(s[0]==='-'?-1:1)*parseInt(s.replace(/^[-+]?\$/,''),16);return null};
@@ -470,10 +496,11 @@ if(Object.prototype.hasOwnProperty.call(F,n))return F[n]();
 const h=this.host.ident?this.host.ident(n,e.disp):undefined;if(h!==undefined)return h;
 const cl=this.cls(n);if(cl)return cl;
 const hf=this.host.func&&this.host.func(n);if(hf)return hf.lazy?hf([],x=>this.ev(x,f)):hf();
-if(this.host.unknown)return this.host.unknown(e.disp,[]);
+if(this.host.unknown){this.unk=(this.unk|0)+1;return this.host.unknown(e.disp,[])}
 throw this.err('identificador desconhecido: '+e.disp)}
 cls(n){
 if(n==='tstringlist'||n==='tstrings')return obj({name:'TStringList',methods:{Create:()=>new PStrings()}});
+if(n==='tlist'||n==='tobjectlist')return obj({name:'TList',methods:{Create:()=>new PList()}});
 if(EXC_CLASSES.has(n))return obj({name:n,methods:{Create:m=>new Exc(str(m),n),CreateFmt:(m,a)=>new Exc(fmtDelphi(m,a),n)}});
 return null}
 callExpr(e,f){
@@ -487,8 +514,8 @@ const hf=this.host.func&&this.host.func(n);if(hf)return hf.lazy?hf(e.args,x=>thi
 if(BUILTIN_REF.has(n))return this.builtin(n,e.args,f);
 if(Object.prototype.hasOwnProperty.call(F,n))return F[n](...e.args.map(x=>this.ev(x,f)));
 // conversão de tipo: Integer(x), String(x), TfrxMemoView(Sender)
-if(e.args.length===1){const v=this.ev(e.args[0],f);if(INTS.has(n))return typeof v==='boolean'?(v?1:0):Math.trunc(num(v));if(FLOATS.has(n))return num(v);if(n==='string')return str(v);if(n==='char'||n==='widechar'||n==='ansichar')return typeof v==='number'?String.fromCharCode(v):str(v);if(n==='boolean')return truthy(v);if(n==='variant')return v;if(/^t[a-z]/.test(n)&&this.host.ident?.(n,fe.disp)===undefined)return v}
-if(this.host.unknown)return this.host.unknown(fe.disp,e.args.map(x=>this.ev(x,f)));
+if(e.args.length===1){const v=this.ev(e.args[0],f);if(INTS.has(n))return typeof v==='boolean'?(v?1:0):Math.trunc(num(v));if(FLOATS.has(n))return num(v);if(n==='string')return str(v);if(n==='char'||n==='widechar'||n==='ansichar')return typeof v==='number'?String.fromCharCode(v):str(v);if(n==='boolean')return truthy(v);if(n==='variant')return v;if(/^t[a-z]/.test(n)&&this.host.ident?.(n,fe.disp)===undefined&&(/^tfrx/.test(n)||!this.host.user?.()))return v}
+if(this.host.unknown){const a=e.args.map(x=>this.ev(x,f));this.unk=(this.unk|0)+1;return this.host.unknown(fe.disp,a)}
 throw this.err('função desconhecida: '+fe.disp)}}
 if(fe.k==='mem'){
 const o=this.ev(fe.o,f),m=this.getProp(o,fe.name,fe.disp),a=e.args.map(x=>this.ev(x,f));
@@ -562,7 +589,7 @@ exec(s,f){
 if(++this.steps>this.maxSteps){const x=this.err('execução longa demais (laço sem fim?)');x.fatal=true;throw x}
 if(s.line)this.line=s.line;
 switch(s.k){
-case'block':for(const x of s.s)this.exec(x,f);return;
+case'block':for(const x of s.s){try{this.exec(x,f)}catch(e){if(!this.unk||e===EXIT||e===BRK||e===CONT||e&&e.fatal||!(e instanceof Raise||e instanceof PascalError))throw e;if(this.host.skipped)this.host.skipped(e)}}return;
 case'empty':return;
 case'assign':{const r=this.ref(s.t,f);r.set(this.ev(s.v,f));return}
 case'call':if(s.e.k==='id'&&BUILTIN_REF.has(s.e.name)&&!this.lookup(s.e.name,f)&&!this.routine(s.e.name,f))this.builtin(s.e.name,[],f);else this.ev(s.e,f);return;
@@ -590,6 +617,6 @@ function cellRef(c){return{get:()=>c.v,set:v=>{c.v=v}}}
 // mensagem de erro de execução, com a linha do script
 function errText(x){if(x instanceof Raise)return x.obj&&x.obj.message!=null?str(x.obj.message):str(x.obj);if(x instanceof PascalError)return x.message;return x&&x.message?x.message:String(x)}
 function errLine(x){return x instanceof PascalError?x.line:null}
-const api={compile,Interp,PascalError,Raise,Exc,IProp,PArr,PStrings,obj,str,num,truthy,eq,fromJs,toJs,parseDate,fmtDateTime,fmtFloat,fmtDelphi,fmtMask,errText,errLine,FUNCS:F,CONSTS:C};
+const api={compile,Interp,PascalError,Raise,Exc,IProp,PArr,PStrings,PList,obj,str,num,truthy,eq,fromJs,toJs,parseDate,fmtDateTime,fmtFloat,fmtDelphi,fmtMask,errText,errLine,FUNCS:F,CONSTS:C};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Pascal=api;
 })(typeof window!=='undefined'?window:globalThis);

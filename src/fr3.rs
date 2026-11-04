@@ -45,6 +45,9 @@ pub fn to_fr3_at(r: &Report, unix_secs: f64) -> String {
     } else {
         r.script.clone()
     };
+    if let Some(p) = r.parent.as_ref().filter(|p| !p.is_empty()) {
+        h.push(("ParentReport", p.clone()));
+    }
     h.push(("ScriptLanguage", "PascalScript".into()));
     h.push(("ScriptText.Text", script));
     x.open_x("TfrxReport", &h, &r.extra, &r.events, false);
