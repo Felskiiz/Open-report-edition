@@ -14,6 +14,8 @@ const INPUT: Cor = (0x1E, 0x1E, 0x1E);
 const INPUT_BORDER: Cor = (0x4A, 0x4A, 0x4A);
 const BUTTON: Cor = (0x3E, 0x3E, 0x3E);
 const BUTTON_HOVER: Cor = (0x4A, 0x4A, 0x4A);
+const BUTTON_DOWN: Cor = (0x2F, 0x2F, 0x2F);
+const DOCK: Cor = (0x28, 0x28, 0x28);
 const TEXT: Cor = (0xE3, 0xE3, 0xE3);
 const MUTED: Cor = (0xB0, 0xB0, 0xB0);
 const BORDER: Cor = (0x1E, 0x1E, 0x1E);
@@ -194,7 +196,7 @@ fn seletor(v: &'static str) -> Rect {
         .border(Border::new().fill(INPUT_BORDER).width(1.0).alignment(BorderAlignment::Inner))
         .content(Content::flex())
         .child(texto(v).width(Size::flex(1.0)))
-        .child(texto("▾").color(MUTED))
+        .child(texto("▼").color(MUTED).font_size(6.0))
 }
 
 fn campo(rotulo: &'static str, valor: impl IntoElement) -> Rect {
@@ -212,23 +214,34 @@ fn campo_texto(rotulo: &'static str, v: impl Into<String>) -> Rect {
     campo(rotulo, entrada(v, Size::flex(1.0)))
 }
 
-/// Cabeçalho de seção recolhível: ▾ azul quando aberta, ▸ apagado quando fechada.
+/// Seção recolhível no estilo dos painéis do Photoshop: faixa escura de borda a borda,
+/// filete azul à esquerda quando aberta.
 fn secao(ui: Ui, nome: &'static str, titulo: String, corpo: impl FnOnce() -> Vec<Element>) -> Element {
     let aberta = ui.aberta(nome);
-    let cab = rect()
+    let mut cab = rect()
         .horizontal()
         .width(Size::fill())
         .spacing(6.0)
         .cross_align(Alignment::Center)
-        .padding(Gaps::new(4.0, 0.0, 4.0, 0.0))
-        .child(texto(if aberta { "▾" } else { "▸" }).color(if aberta { ACCENT } else { MUTED }).font_size(11.0))
+        .padding(Gaps::new(4.0, 8.0, 4.0, 8.0))
+        .background(if ui.sobre(nome) { BUTTON_DOWN } else { DOCK })
+        .border(lados(BORDER, 0.0, 0.0, 1.0, 0.0))
+        .child(texto(if aberta { "▼" } else { "▶" }).color(MUTED).font_size(7.0))
         .child(texto(titulo).font_size(12.0).font_weight(FontWeight::SEMI_BOLD))
         .on_press(move |_| ui.alternar(nome));
-    let mut r = rect().width(Size::fill()).child(cab);
     if aberta {
-        r = r.child(rect().width(Size::fill()).spacing(4.0).padding(Gaps::new(2.0, 0.0, 8.0, 0.0)).children(corpo()));
+        cab = cab.border(lados(ACCENT, 0.0, 0.0, 0.0, 2.0));
+    }
+    let mut r = rect().width(Size::fill()).padding(Gaps::new(0.0, 0.0, 10.0, 0.0)).child(ui.hover(cab, nome));
+    if aberta {
+        r = r.child(rect().width(Size::fill()).spacing(4.0).padding(Gaps::new(6.0, 10.0, 0.0, 10.0)).children(corpo()));
     }
     r.into()
+}
+
+/// Conteúdo solto no painel, fora de seção, com o mesmo recuo lateral das seções.
+fn solto(filho: impl IntoElement) -> Element {
+    rect().width(Size::fill()).padding(Gaps::new(0.0, 10.0, 0.0, 10.0)).child(filho).into()
 }
 
 fn linha_arvore(ui: Ui, id: &'static str, t: &'static str, recuo: f32, mono: bool, negrito: bool, ativo: bool, ao_clicar: Option<Sel>) -> Element {
@@ -239,7 +252,9 @@ fn linha_arvore(ui: Ui, id: &'static str, t: &'static str, recuo: f32, mono: boo
     } else {
         Color::TRANSPARENT.into()
     };
-    let mut l = texto(t).font_size(12.0).color(if ativo { SELECT_TEXT } else { TEXT });
+    // terceiro nível (objetos dentro da banda) fica apagado, como no app web
+    let cor = if ativo { SELECT_TEXT } else if recuo >= 20.0 { MUTED } else { TEXT };
+    let mut l = texto(t).font_size(12.0).color(cor);
     if mono {
         l = l.font_family(MONO);
     }
@@ -263,7 +278,7 @@ fn painel(largura: f32, borda: Border, filhos: Vec<Element>) -> Rect {
             ScrollView::new()
                 .width(Size::fill())
                 .height(Size::fill())
-                .child(rect().width(Size::fill()).padding(Gaps::new(10.0, 10.0, 10.0, 10.0)).spacing(2.0).children(filhos)),
+                .child(rect().width(Size::fill()).padding(Gaps::new(10.0, 0.0, 10.0, 0.0)).children(filhos)),
         )
 }
 
@@ -533,6 +548,7 @@ fn objeto(ui: Ui, bi: usize, oi: usize, o: &'static Obj) -> Element {
             .main_align(Alignment::Center)
             .cross_align(Alignment::Center)
             .spacing(2.0)
+            .child(canvas(RenderCallback::new(regua::icone_imagem)).width(Size::px(22.0)).height(Size::px(22.0)))
             .child(texto("Imagem").color(PAPER_MUTED).font_size(11.0))
             .child(texto(o.texto).color(PAPER_MUTED).font_size(10.0).font_family(MONO)),
         "Linha" => r.height(Size::px(1.0)).background(INK),
@@ -577,7 +593,7 @@ fn painel_direito(ui: Ui) -> Rect {
         Sel::Banda(i) => format!("Banda {} selecionada.", BANDAS[i].nome),
         Sel::Obj(bi, oi) => format!("{} em {}.", BANDAS[bi].objs[oi].nome, BANDAS[bi].nome),
     };
-    let mut filhos: Vec<Element> = vec![rect().width(Size::fill()).padding(Gaps::new(0.0, 0.0, 6.0, 0.0)).child(label().text(dica).color(MUTED).font_size(12.0)).into()];
+    let mut filhos: Vec<Element> = vec![solto(rect().width(Size::fill()).padding(Gaps::new(0.0, 0.0, 10.0, 0.0)).child(label().text(dica).color(MUTED).font_size(12.0)))];
     match sel {
         Sel::Obj(bi, oi) => {
             let (b, o) = (&BANDAS[bi], &BANDAS[bi].objs[oi]);
@@ -631,9 +647,8 @@ fn painel_direito(ui: Ui) -> Rect {
             filhos.push(secao(ui, "Impressão", "Impressão".into(), || vec![campo("Duplex", seletor("Nenhum")).into(), campo_texto("Bandeja", "Padrão").into()]));
             filhos.push(secao(ui, "Fundo", "Fundo".into(), || {
                 vec![
-                    texto("Imagem").color(MUTED).font_size(12.0).into(),
-                    rect().horizontal().spacing(6.0).child(botao(ui, "b-png", "Carregar PNG", Estilo::Normal)).child(botao(ui, "b-limpar", "Limpar", Estilo::Normal)).into(),
-                    texto("Nenhuma imagem").color(MUTED).font_size(12.0).into(),
+                    campo("Imagem", rect().horizontal().spacing(6.0).child(botao(ui, "b-png", "Carregar PNG", Estilo::Normal).padding(Gaps::new(3.0, 6.0, 3.0, 6.0))).child(botao(ui, "b-limpar", "Limpar", Estilo::Normal).padding(Gaps::new(3.0, 6.0, 3.0, 6.0)))).into(),
+                    rect().padding(Gaps::new(0.0, 0.0, 0.0, 90.0)).child(texto("Nenhuma imagem").color(MUTED).font_size(12.0)).into(),
                 ]
             }));
             filhos.push(secao(ui, "Eventos", "Eventos".into(), || vec![campo_texto("OnBeforePrint", "").into(), campo_texto("OnAfterPrint", "").into()]));
@@ -643,7 +658,7 @@ fn painel_direito(ui: Ui) -> Rect {
                     .map(|t| texto(*t).font_family(MONO).font_size(11.0).color(MUTED).into())
                     .collect()
             }));
-            filhos.push(rect().padding(Gaps::new(8.0, 0.0, 8.0, 0.0)).child(botao(ui, "b-remover", "Remover página", Estilo::Perigo)).into());
+            filhos.push(solto(rect().padding(Gaps::new(0.0, 0.0, 10.0, 0.0)).child(botao(ui, "b-remover", "Remover página", Estilo::Perigo))));
         }
     }
     filhos.push(secao(ui, "Rel", "Relatório".into(), || vec![campo_texto("Nome", "curva_abc").into(), campo_texto("Versão FR", "6.x").into()]));

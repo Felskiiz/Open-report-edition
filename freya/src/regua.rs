@@ -90,3 +90,18 @@ pub fn pontos(ctx: &mut CanvasContext) {
         y += 4.0;
     }
 }
+
+/// Ícone de imagem do slot de Picture (o mesmo desenho do ICON_IMG do app web, 24×24).
+pub fn icone_imagem(ctx: &mut CanvasContext) {
+    let c = ctx.canvas;
+    let k = ctx.size.width / 24.0;
+    let mut p = traco(Color::from_rgb(0x6A, 0x70, 0x78));
+    p.set_anti_alias(true);
+    p.set_stroke_width(1.5 * k);
+    c.draw_rect(Rect::from_xywh(3.0 * k, 4.0 * k, 18.0 * k, 16.0 * k), &p);
+    let pontos = [(3.0, 17.0), (8.0, 12.0), (12.0, 16.0), (15.0, 13.0), (21.0, 19.0)];
+    for par in pontos.windows(2) {
+        c.draw_line((par[0].0 * k, par[0].1 * k), (par[1].0 * k, par[1].1 * k), &p);
+    }
+    c.draw_circle((9.0 * k, 9.0 * k), 1.5 * k, &p);
+}
